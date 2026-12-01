@@ -23,39 +23,39 @@ dockerHub:
 images:
   apigateway:
     repository: onibexenjoy/apigateway
-    tag: "polyform-v2-20261122.1"
+    tag: "v1.4.0"
     pullPolicy: IfNotPresent
   auth:
     repository: onibexenjoy/auth
-    tag: "polyform-v2-mariadb-20261123.1"
+    tag: "v1.4.0"
     pullPolicy: IfNotPresent
   builder:
     repository: onibexenjoy/builder
-    tag: "polyform-v2-mariadb-20261123.1"
+    tag: "v1.9.0"
     pullPolicy: IfNotPresent
   cwcback:
     repository: onibexenjoy/cwcback
-    tag: "polyform-v2-mariadb-20261123.1"
+    tag: "v1.3.0"
     pullPolicy: IfNotPresent
   datasynchub:
     repository: onibexenjoy/datasynchub
-    tag: "v2.0.1"
+    tag: "v2.0.0"
     pullPolicy: IfNotPresent
   emailbuilder:
     repository: onibexenjoy/email
-    tag: "polyform-v2-20261122.1"
+    tag: "v1.3.0"
     pullPolicy: IfNotPresent
   frontend:
-    repository: onibexenjoy/frontend-snapshot
-    tag: "open-source-1.0.2"
+    repository: onibexenjoy/frontend
+    tag: "v2.10.0"
     pullPolicy: IfNotPresent
   logs:
     repository: onibexenjoy/logs
-    tag: "polyform-v2-mariadb-20261123.1"
+    tag: "v1.4.0"
     pullPolicy: IfNotPresent
   metrics:
     repository: onibexenjoy/metrics
-    tag: "polyform-v2-mariadb-20261123.1"
+    tag: "v1.2.0"
     pullPolicy: IfNotPresent
   otel:
     repository: otel/opentelemetry-collector
@@ -63,7 +63,7 @@ images:
     pullPolicy: IfNotPresent
   database:
     repository: onibexenjoy/db-onibex-platform
-    tag: "polyform-v2-mariadb-20261123.1"
+    tag: "v1.2.0"
     pullPolicy: IfNotPresent
 
 # Database configuration (MariaDB 12.3 LTS) - GCP optimized
@@ -199,11 +199,11 @@ services:
       SERVER_PORT: "7071"
       KUBERNETES_MAX_WORKSPACES: "0"
       KUBERNETES_WORKSPACE_REPLICAS: "3"
-      DOCKER_IMAGE_VERSION_PRODUCER: "polyform-v2-20261122.1"
-      DOCKER_IMAGE_VERSION_CONSUMER: "polyform-v2-20261122.1"
-      DOCKER_IMAGE_VERSION_ASKSAP: "polyform-v2-20261122.1"
+      DOCKER_IMAGE_VERSION_PRODUCER: "v1.6.0"
+      DOCKER_IMAGE_VERSION_CONSUMER: "v3.5.0"
+      DOCKER_IMAGE_VERSION_ASKSAP: "v1.2.0"
       ASKSAP_MAXINSTANCES: "3"
-      SAPOTELBRIDGE_VERSION: "polyform-v2-20261122.1"
+      SAPOTELBRIDGE_VERSION: "v1.3.0"
       SAPOTELBRIDGE_OTELENABLED: "true"
       SAPOTELBRIDGE_LOGSENABLED: "true"
       SAPOTELBRIDGE_LOGSURL: "http://logs.oneconnect.svc.cluster.local:7072/logs/reporter/controller-logs/logs-sap"
@@ -252,7 +252,8 @@ services:
           - ALL
 
   datasynchub:
-    enabled: true
+    # Off by default until the DataSyncHub release.
+    enabled: false
     replicas: 1
     port: 8085
     type: ClusterIP
