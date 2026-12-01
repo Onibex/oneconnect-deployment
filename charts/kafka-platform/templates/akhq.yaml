@@ -103,17 +103,18 @@ metadata:
   namespace: {{ .Values.global.namespace }}
   labels:
     {{- include "kafka-platform.labels" . | nindent 4 }}
+  {{- /* Merge the common annotations with the internal or external ones before writing them:
+         writing an empty map ("{}") and then more keys is not valid YAML (values-azure.yaml). */}}
+  {{- $annotations := deepCopy (.Values.akhq.loadBalancer.annotations | default dict) }}
+  {{- if eq .Values.loadBalancer.type "internal" }}
+  {{- $annotations = mergeOverwrite $annotations (.Values.akhq.loadBalancer.internalAnnotations | default dict) }}
+  {{- else }}
+  {{- $annotations = mergeOverwrite $annotations (.Values.akhq.loadBalancer.externalAnnotations | default dict) }}
+  {{- end }}
+  {{- with $annotations }}
   annotations:
-    {{- toYaml .Values.akhq.loadBalancer.annotations | nindent 4 }}
-    {{- if eq .Values.loadBalancer.type "internal" }}
-    {{- with .Values.akhq.loadBalancer.internalAnnotations }}
     {{- toYaml . | nindent 4 }}
-    {{- end }}
-    {{- else }}
-    {{- with .Values.akhq.loadBalancer.externalAnnotations }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
-    {{- end }}
+  {{- end }}
 spec:
   selector:
     app: akhq
