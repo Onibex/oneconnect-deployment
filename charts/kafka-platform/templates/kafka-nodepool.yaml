@@ -1,0 +1,29 @@
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: {{ .Values.nodePool.name }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    strimzi.io/cluster: {{ .Values.kafka.name }}
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.nodePool.replicas }}
+  roles:
+    {{- range .Values.nodePool.roles }}
+    - {{ . }}
+    {{- end }}
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: {{ .Values.nodePool.storage.size }}
+        deleteClaim: {{ .Values.nodePool.storage.deleteClaim }}
+        class: {{ .Values.nodePool.storage.class }}
+  resources:
+    requests:
+      memory: {{ .Values.nodePool.resources.requests.memory | quote }}
+      cpu: {{ .Values.nodePool.resources.requests.cpu | quote }}
+    limits:
+      memory: {{ .Values.nodePool.resources.limits.memory | quote }}
+      cpu: {{ .Values.nodePool.resources.limits.cpu | quote }}

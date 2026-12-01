@@ -1,0 +1,35 @@
+{{- if .Values.rbac.create }}
+{{- if .Values.services.builder.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: smartgateway-kafka-connect-manager-binding
+  namespace: {{ .Values.kafkaNamespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.services.builder.serviceAccount.name }}
+    namespace: {{ .Values.global.namespace }}
+roleRef:
+  kind: Role
+  name: smartgateway-kafka-connect-manager
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: akhq-config-updater-binding
+  namespace: {{ .Values.kafkaNamespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.services.builder.serviceAccount.name }}
+    namespace: {{ .Values.global.namespace }}
+roleRef:
+  kind: Role
+  name: akhq-config-updater
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- end }}

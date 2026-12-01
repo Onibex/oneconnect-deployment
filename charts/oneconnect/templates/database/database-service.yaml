@@ -1,0 +1,20 @@
+{{- if .Values.database.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: database
+spec:
+  type: ClusterIP
+  clusterIP: None  # Headless service for StatefulSet
+  selector:
+    app: database
+  ports:
+    - protocol: TCP
+      port: {{ .Values.database.port }}
+      targetPort: {{ .Values.database.port }}
+      name: database
+{{- end }}

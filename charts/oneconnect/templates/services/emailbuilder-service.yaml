@@ -1,0 +1,19 @@
+{{- if .Values.services.emailbuilder.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: emailbuilder
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: emailbuilder
+spec:
+  type: {{ .Values.services.emailbuilder.type }}
+  selector:
+    app: emailbuilder
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.emailbuilder.port }}
+      targetPort: {{ .Values.services.emailbuilder.port }}
+      name: http
+{{- end }}

@@ -1,0 +1,66 @@
+{{- if .Values.services.logs.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logs
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: logs
+spec:
+  replicas: {{ .Values.services.logs.replicas }}
+  selector:
+    matchLabels:
+      app: logs
+  template:
+    metadata:
+      labels:
+        app: logs
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      initContainers:
+        {{- include "oneconnect.database.initContainer" . | nindent 8 }}
+      containers:
+        - name: logs
+          image: "{{ .Values.images.logs.repository }}:{{ .Values.images.logs.tag }}"
+          imagePullPolicy: {{ .Values.images.logs.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.logs.port }}
+              name: http
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: password
+            - name: SPRING_DATASOURCE_URL
+              value: {{ include "oneconnect.database.logsUrl" . | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: username
+            - name: LOGEMAILSENDER_ENABLE
+              value: {{ .Values.services.logs.env.LOGEMAILSENDER_ENABLE | default "false" | quote }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.logs.port }}
+            initialDelaySeconds: {{ .Values.services.logs.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.logs.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- toYaml .Values.services.logs.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.logs.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      restartPolicy: Always
+{{- end }}

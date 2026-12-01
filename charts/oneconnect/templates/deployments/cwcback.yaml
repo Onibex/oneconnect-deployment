@@ -1,0 +1,64 @@
+{{- if .Values.services.cwcback.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cwcback
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: cwcback
+spec:
+  replicas: {{ .Values.services.cwcback.replicas }}
+  selector:
+    matchLabels:
+      app: cwcback
+  template:
+    metadata:
+      labels:
+        app: cwcback
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      initContainers:
+        {{- include "oneconnect.database.initContainer" . | nindent 8 }}
+      containers:
+        - name: cwcback
+          image: "{{ .Values.images.cwcback.repository }}:{{ .Values.images.cwcback.tag }}"
+          imagePullPolicy: {{ .Values.images.cwcback.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.cwcback.port }}
+              name: http
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: password
+            - name: SPRING_DATASOURCE_URL
+              value: {{ include "oneconnect.database.cwcbackUrl" . | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: username
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.cwcback.port }}
+            initialDelaySeconds: {{ .Values.services.cwcback.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.cwcback.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- toYaml .Values.services.cwcback.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.cwcback.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      restartPolicy: Always
+{{- end }}

@@ -1,0 +1,28 @@
+# Secrets: never commit them. Pass credentials with --set or a local file.
+secrets.local.yaml
+*.local.yaml
+.env
+.env.*
+*.pem
+*.key
+*.p12
+kubeconfig*
+
+# Helm
+*.tgz
+charts/*/charts/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
+*.tfplan
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

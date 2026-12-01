@@ -1,0 +1,19 @@
+{{- if .Values.services.auth.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: auth
+spec:
+  type: {{ .Values.services.auth.type }}
+  selector:
+    app: auth
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.auth.port }}
+      targetPort: {{ .Values.services.auth.port }}
+      name: http
+{{- end }}

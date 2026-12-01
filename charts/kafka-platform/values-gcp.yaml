@@ -1,0 +1,19 @@
+# ============================================================================
+# GCP (Google Cloud Platform GKE) - Overrides para kafka-platform
+# Uso: helm install kafka-platform ./kafka-platform \
+#        --values kafka-platform/values.yaml \
+#        --values kafka-platform/values-gcp.yaml
+# ============================================================================
+
+# Storage class GCP
+nodePool:
+  storage:
+    class: pd-ssd
+
+akhq:
+  loadBalancer:
+    enabled: true
+    port: 8080
+    annotations:
+      # Internal Load Balancer GCP
+      networking.gke.io/load-balancer-type: "Internal"

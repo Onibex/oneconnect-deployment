@@ -1,0 +1,68 @@
+{{- if .Values.schemaRegistry.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schema-registry
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: schema-registry
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.schemaRegistry.replicas }}
+  selector:
+    matchLabels:
+      app: schema-registry
+  template:
+    metadata:
+      labels:
+        app: schema-registry
+    spec:
+      containers:
+        - name: schema-registry
+          image: "{{ .Values.schemaRegistry.image.repository }}:{{ .Values.schemaRegistry.image.tag }}"
+          imagePullPolicy: {{ .Values.schemaRegistry.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.schemaRegistry.port }}
+          # Necesario para evitar colisión con la variable PORT del contenedor
+          command:
+            - bash
+            - -c
+            - |
+              unset SCHEMA_REGISTRY_PORT;
+              /etc/confluent/docker/run
+          env:
+            - name: SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS
+              value: {{ .Values.schemaRegistry.config.bootstrapServers | quote }}
+            - name: SCHEMA_REGISTRY_LISTENERS
+              value: {{ .Values.schemaRegistry.config.listeners | quote }}
+            - name: SCHEMA_REGISTRY_HOST_NAME
+              value: {{ .Values.schemaRegistry.config.hostname | quote }}
+            - name: SCHEMA_REGISTRY_KAFKASTORE_TOPIC
+              value: {{ .Values.schemaRegistry.config.schemasTopic | quote }}
+            - name: SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR
+              value: {{ .Values.schemaRegistry.config.schemasTopicReplicationFactor | quote }}
+          resources:
+            requests:
+              memory: {{ .Values.schemaRegistry.resources.requests.memory | quote }}
+              cpu: {{ .Values.schemaRegistry.resources.requests.cpu | quote }}
+            limits:
+              memory: {{ .Values.schemaRegistry.resources.limits.memory | quote }}
+              cpu: {{ .Values.schemaRegistry.resources.limits.cpu | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: schema-registry
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: schema-registry
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.schemaRegistry.service.type }}
+  selector:
+    app: schema-registry
+  ports:
+    - name: http
+      port: {{ .Values.schemaRegistry.port }}
+      targetPort: {{ .Values.schemaRegistry.port }}
+{{- end }}

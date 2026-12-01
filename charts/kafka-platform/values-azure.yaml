@@ -1,0 +1,21 @@
+# ============================================================================
+# Azure (Microsoft Azure AKS) - Overrides para kafka-platform
+# Uso: helm install kafka-platform ./kafka-platform \
+#        --values kafka-platform/values.yaml \
+#        --values kafka-platform/values-azure.yaml
+# ============================================================================
+
+# Storage class Azure
+nodePool:
+  storage:
+    class: managed-premium
+
+akhq:
+  loadBalancer:
+    enabled: true
+    port: 8080
+    annotations: {}
+    internalAnnotations:
+      service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+      # Opcional: especificar la subnet para el LB interno
+      # service.beta.kubernetes.io/azure-load-balancer-internal-subnet: "my-subnet"

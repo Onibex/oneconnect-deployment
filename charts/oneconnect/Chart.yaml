@@ -1,0 +1,15 @@
+apiVersion: v2
+name: oneconnect
+description: A Helm chart for OneConnect platform deployment on Kubernetes
+type: application
+version: 1.0.0
+appVersion: "2.5.18"
+keywords:
+  - oneconnect
+  - microservices
+  - platform
+maintainers:
+  - name: OneConnect Team
+home: https://github.com/your-org/oneconnect
+sources:
+  - https://github.com/your-org/oneconnect

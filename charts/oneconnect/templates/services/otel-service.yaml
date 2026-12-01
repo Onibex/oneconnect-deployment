@@ -1,0 +1,27 @@
+{{- if .Values.services.otel.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: otel-collector
+spec:
+  type: {{ .Values.services.otel.type }}
+  selector:
+    app: otel-collector
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.otel.ports.grpc }}
+      targetPort: {{ .Values.services.otel.ports.grpc }}
+      name: grpc
+    - protocol: TCP
+      port: {{ .Values.services.otel.ports.http }}
+      targetPort: {{ .Values.services.otel.ports.http }}
+      name: http
+    - protocol: TCP
+      port: {{ .Values.services.otel.ports.prometheus }}
+      targetPort: {{ .Values.services.otel.ports.prometheus }}
+      name: prometheus
+{{- end }}

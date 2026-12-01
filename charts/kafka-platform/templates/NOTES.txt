@@ -1,0 +1,29 @@
+╔══════════════════════════════════════════════════════════════════╗
+║              Kafka Platform — Installation completed             ║
+╚══════════════════════════════════════════════════════════════════╝
+Namespace : {{ .Values.global.namespace }}
+Kafka     : {{ .Values.kafka.name }} v{{ .Values.kafka.version }}
+NodePool  : {{ .Values.nodePool.name }} ({{ .Values.nodePool.replicas }} nodes)
+──────────────────────────────────────────────────────────────────
+PREREQUISITE: The Strimzi Operator must be installed BEFORE
+applying this chart:
+  kubectl create -f 'https://strimzi.io/install/latest?namespace={{ .Values.global.namespace }}' \
+    -n {{ .Values.global.namespace }}
+──────────────────────────────────────────────────────────────────
+Check status:
+  kubectl get pods -n {{ .Values.global.namespace }} -w
+  kubectl get kafka,kafkaconnect,kafkanodepool -n {{ .Values.global.namespace }}
+──────────────────────────────────────────────────────────────────
+Health checks (once all pods are Running):
+  # Schema Registry
+  kubectl exec -it \
+    $(kubectl get pod -l app=schema-registry -n {{ .Values.global.namespace }} -o name) \
+    -n {{ .Values.global.namespace }} -- curl http://localhost:8081/subjects
+  # Kafka Connect
+  kubectl exec -it connect-cluster-connect-0 \
+    -n {{ .Values.global.namespace }} -- curl http://localhost:8083/connectors
+──────────────────────────────────────────────────────────────────
+To update the connector image (new version):
+  helm upgrade {{ .Release.Name }} . \
+    --set kafkaConnect.image.tag=NEW_TAG \
+    --set dockerHub.token=YOUR_TOKEN

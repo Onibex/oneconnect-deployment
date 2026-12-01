@@ -1,0 +1,20 @@
+{{- if and .Values.networking.loadBalancer.enabled .Values.networking.loadBalancer.apigateway.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-apigateway
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: apigateway
+  {{- include "oneconnect.loadBalancerAnnotations" . | nindent 2 }}
+spec:
+  type: LoadBalancer
+  selector:
+    app: apigateway
+  ports:
+    - protocol: TCP
+      port: {{ .Values.networking.loadBalancer.apigateway.port }}
+      targetPort: {{ .Values.services.apigateway.port }}
+      name: http
+{{- end }}

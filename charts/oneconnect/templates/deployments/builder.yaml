@@ -1,0 +1,133 @@
+{{- if .Values.services.builder.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: builder
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: builder
+spec:
+  replicas: {{ .Values.services.builder.replicas }}
+  selector:
+    matchLabels:
+      app: builder
+  template:
+    metadata:
+      labels:
+        app: builder
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      serviceAccountName: {{ .Values.services.builder.serviceAccount.name }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      initContainers:
+        {{- include "oneconnect.database.initContainer" . | nindent 8 }}
+      containers:
+        - name: builder
+          image: "{{ .Values.images.builder.repository }}:{{ .Values.images.builder.tag }}"
+          imagePullPolicy: {{ .Values.images.builder.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.builder.port }}
+              name: http
+          env:
+            - name: ONE_CONNECT_CLIENT_ID
+              value: {{ .Values.services.builder.env.ONE_CONNECT_CLIENT_ID | quote }}
+            - name: KUBERNETES_DOMAIN
+              value: {{ .Values.services.builder.env.KUBERNETES_DOMAIN | quote }}
+            - name: KUBERNETES_ONECONNECTDOMAIN
+              value: {{ .Values.services.builder.env.KUBERNETES_ONECONNECTDOMAIN | quote }}
+            - name: KUBERNETES_ISINGRESSACTIVE
+              value: {{ .Values.networking.ingress.enabled | quote }}
+            - name: SERVER_PORT
+              value: {{ .Values.services.builder.env.SERVER_PORT | quote }}
+            - name: ONECONNECT_SOFTTOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.appSecretName" . }}
+                  key: soft-token
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: password
+            - name: SPRING_DATASOURCE_URL
+              value: {{ include "oneconnect.database.builderUrl" . | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: username
+            {{- range $i := until 10 }}
+            {{- $idx := add $i 1 }}
+            {{- if and $.Values.scheduling.tolerations (lt $i (len $.Values.scheduling.tolerations)) }}
+            {{- $toleration := index $.Values.scheduling.tolerations $i }}
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_KEY
+              value: {{ $toleration.key | quote }}
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_OPERATOR
+              value: {{ $toleration.operator | quote }}
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_VALUE
+              value: {{ $toleration.value | quote }}
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_EFFECT
+              value: {{ $toleration.effect | quote }}
+            {{- else }}
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_KEY
+              value: ""
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_OPERATOR
+              value: ""
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_VALUE
+              value: ""
+            - name: KUBERNETES_TOLERATIONS_{{ $i }}_EFFECT
+              value: ""
+            {{- end }}
+            {{- end }}
+            - name: DOCKER_IMAGE_VERSION_PRODUCER
+              value: {{ .Values.services.builder.env.DOCKER_IMAGE_VERSION_PRODUCER | quote }}
+            - name: DOCKER_IMAGE_VERSION_CONSUMER
+              value: {{ .Values.services.builder.env.DOCKER_IMAGE_VERSION_CONSUMER | quote }}
+            - name: DOCKER_IMAGE_VERSION_ASKSAP
+              value: {{ .Values.services.builder.env.DOCKER_IMAGE_VERSION_ASKSAP | quote }}
+            - name: ASKSAP_MAXINSTANCES
+              value: {{ .Values.services.builder.env.ASKSAP_MAXINSTANCES | quote }}
+            - name: SAPOTELBRIDGE_VERSION
+              value: {{ .Values.services.builder.env.SAPOTELBRIDGE_VERSION | quote }}
+            - name: SAPOTELBRIDGE_OTELENABLED
+              value: {{ .Values.services.builder.env.SAPOTELBRIDGE_OTELENABLED | quote }}
+            - name: SAPOTELBRIDGE_LOGSENABLED
+              value: {{ .Values.services.builder.env.SAPOTELBRIDGE_LOGSENABLED | quote }}
+            - name: SAPOTELBRIDGE_LOGSURL
+              value: {{ .Values.services.builder.env.SAPOTELBRIDGE_LOGSURL | quote }}
+            - name: DOCKER_IMAGE_VERSION_KAFKACONNECT
+              value: {{ .Values.services.builder.env.DOCKER_IMAGE_VERSION_KAFKACONNECT | quote }}
+            - name: KUBERNETES_CREATEDEPLOYMENTAPI
+              value: "/apis/apps/v1/namespaces/{{ .Values.global.namespace }}/deployments"
+            - name: KUBERNETES_CREATESERVICEAPI
+              value: "/api/v1/namespaces/{{ .Values.global.namespace }}/services"
+            - name: KUBERNETES_INGRESSAPI
+              value: "/apis/networking.k8s.io/v1/namespaces/{{ .Values.global.namespace }}/ingresses/producer-oneconnect"
+            - name: KUBERNETES_DEPLOYMENTNAMESPACE
+              value: {{ .Values.global.namespace | quote }}
+            - name: KUBERNETES_MAX_WORKSPACES
+              value: {{ .Values.services.builder.env.KUBERNETES_MAX_WORKSPACES | quote }}
+            - name: KUBERNETES_WORKSPACE_REPLICAS
+              value: {{ .Values.services.builder.env.KUBERNETES_WORKSPACE_REPLICAS | quote }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.builder.port }}
+            initialDelaySeconds: {{ .Values.services.builder.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.builder.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- toYaml .Values.services.builder.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.builder.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      restartPolicy: Always
+{{- end }}

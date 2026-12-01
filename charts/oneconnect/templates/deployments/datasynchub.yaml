@@ -1,0 +1,65 @@
+{{- if .Values.services.datasynchub.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datasynchub
+  namespace: {{ .Values.datasynchub.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: datasynchub
+spec:
+  replicas: {{ .Values.services.datasynchub.replicas }}
+  selector:
+    matchLabels:
+      app: datasynchub
+  template:
+    metadata:
+      labels:
+        app: datasynchub
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: data-storage
+          persistentVolumeClaim:
+            claimName: st-datasynchub
+      containers:
+        - name: datasynchub
+          image: "{{ .Values.images.datasynchub.repository }}:{{ .Values.images.datasynchub.tag }}"
+          imagePullPolicy: {{ .Values.images.datasynchub.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.datasynchub.port }}
+              name: http
+          env:
+            - name: SPRING_APPLICATION_NAME
+              value: {{ .Values.services.datasynchub.env.SPRING_APPLICATION_NAME | quote }}
+            - name: DATASYNCHUB_SNAPSHOTINTERVAL
+              value: {{ .Values.services.datasynchub.env.DATASYNCHUB_SNAPSHOTINTERVAL | quote }}
+            - name: DATASYNCHUB_DATASYNCHUBSNAPSHOTPATH
+              value: {{ .Values.services.datasynchub.env.DATASYNCHUB_DATASYNCHUBSNAPSHOTPATH | quote }}
+            - name: KAFKAROWMETRIC_PROCESSROWSINTERVAL
+              value: {{ .Values.services.datasynchub.env.KAFKAROWMETRIC_PROCESSROWSINTERVAL | quote }}
+            - name: KAFKAROWMETRIC_KAFKAROWMETRICSPATH
+              value: {{ .Values.services.datasynchub.env.KAFKAROWMETRIC_KAFKAROWMETRICSPATH | quote }}
+            - name: SERVER_PORT
+              value: {{ .Values.services.datasynchub.env.SERVER_PORT | quote }}
+            - name: LICENSEMANAGER_LICENSE
+              value: {{ .Values.datasynchub.license | quote }}
+          volumeMounts:
+            - mountPath: "/app/data/reports"
+              name: data-storage
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.datasynchub.port }}
+            initialDelaySeconds: {{ .Values.services.datasynchub.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.datasynchub.readinessProbe.periodSeconds }}
+          securityContext:
+            {{- toYaml .Values.services.datasynchub.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.datasynchub.resources | nindent 12 }}
+      restartPolicy: Always
+{{- end }}
