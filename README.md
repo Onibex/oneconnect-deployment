@@ -8,7 +8,7 @@ Everything needed to deploy **Onibex OneConnect** on Kubernetes: Helm charts, cl
 |---|---|
 | [`charts/oneconnect`](charts/oneconnect) | The OneConnect platform: API gateway, auth, builder, catalogs (CWC backend), email, logs, metrics, frontend, OpenTelemetry collector and the MariaDB database |
 | [`charts/kafka-platform`](charts/kafka-platform) | Kafka in KRaft mode with Strimzi (node pool and cluster), Schema Registry and AKHQ. The builder creates a Kafka Connect deployment per workspace |
-| `terraform/` | Infrastructure as code per cloud *(coming next: AWS / EKS first)* |
+| [`terraform/aws`](terraform/aws) | Terraform for AWS: the VPC, the EKS cluster and its nodes, the `gp3` StorageClass and the AWS Load Balancer Controller *(Azure and Google Cloud: coming next)* |
 | `scripts/` | Install and operation scripts *(coming next)* |
 | `docs/` | Step-by-step guides per cloud *(coming next)* |
 
@@ -24,9 +24,12 @@ Both charts include values files per cloud:
 
 Run every command from the root of this repository.
 
-1. **Strimzi operator** `0.51.0`, in the `kafka` namespace.
-2. **`charts/kafka-platform`**, in the `kafka` namespace. Wait until the Kafka cluster is `Ready`.
-3. **`charts/oneconnect`**, in the `oneconnect` namespace. Use `--timeout 15m`: the services take about 5 minutes to become ready.
+1. **The Kubernetes cluster.**
+   - On AWS, create it with [`terraform/aws`](terraform/aws). It also installs the `gp3` StorageClass and the AWS Load Balancer Controller that `values-aws.yaml` expects.
+   - On Azure and Google Cloud, the cluster must already exist.
+2. **Strimzi operator** `0.51.0`, in the `kafka` namespace.
+3. **`charts/kafka-platform`**, in the `kafka` namespace. Wait until the Kafka cluster is `Ready`.
+4. **`charts/oneconnect`**, in the `oneconnect` namespace. Use `--timeout 15m`: the services take about 5 minutes to become ready.
 
 The namespaces `oneconnect`, `kafka` and `datasynchub` are fixed: the builder and the API gateway expect them.
 
