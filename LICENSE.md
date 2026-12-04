@@ -13,10 +13,11 @@ following licenses, at your option:
    Full text: https://polyformproject.org/licenses/free-trial/1.0.0
 
 For production or any commercial use beyond the free trial, a commercial
-license is required — see COMMERCIAL-LICENSE.md.
+license is required — see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
 
-Third-party dependencies bundled in the build artifacts (JAR and container image) keep
-their own licenses; nothing here relicenses them. See THIRD-PARTY-NOTICES.md.
+Third-party components that the charts and the Terraform configuration download
+and run keep their own licenses; nothing here relicenses them. See
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 SPDX (for SBOMs): LicenseRef-PolyForm-Strict-1.0.0 OR LicenseRef-PolyForm-Free-Trial-1.0.0
 
