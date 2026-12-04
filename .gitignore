@@ -21,6 +21,9 @@ crash.log
 !*.tfvars.example
 *.tfplan
 
+# Internal notes and guides of the Onibex team: kept only in local clones
+/internal/
+
 # Editors and OS
 .idea/
 .vscode/
