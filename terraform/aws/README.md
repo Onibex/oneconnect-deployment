@@ -78,16 +78,17 @@ CloudShell already has the AWS CLI and `kubectl`, and it runs as the console use
    terraform apply
    ```
 
-6. **Check** that 2 nodes are `Ready` and that the StorageClass exists:
+6. **Check** that 2 nodes are `Ready` and that the StorageClass exists. Use the `aws_region` and the `cluster_name` of your `terraform.tfvars`. This step does not need Terraform, so it also works after CloudShell restarts:
 
    ```bash
-   $(terraform output -raw configure_kubectl) && kubectl get nodes && kubectl get storageclass gp3
+   aws eks update-kubeconfig --region <aws_region> --name <cluster_name> && kubectl get nodes && kubectl get storageclass gp3
    ```
 
 7. **Download the state** with **Actions → Download file** (`terraform/terraform.tfstate`) and keep it somewhere safe. Without it, the infrastructure cannot be changed or destroyed with Terraform.
 
-CloudShell ends the session after about 20 minutes without keyboard or mouse activity. Touch the tab every few minutes while an apply runs.
-- **If it closes between the two applies:** open it again, repeat step 3, and run the missing apply. The state stays in the home directory, but Terraform and `/tmp/tfdata` are lost.
+CloudShell ends the session after about 20 minutes without keyboard or mouse activity. Touch the tab every few minutes while an apply runs. When you open it again, only the home directory is kept, with the state: Terraform is gone (`terraform: command not found`), and so is `/tmp/tfdata`.
+- **Before any `terraform` command in a new session**, repeat step 3. Checking the cluster (step 6) and downloading the state (step 7) do not need it.
+- **If it closes between the two applies:** repeat step 3 and run the missing apply.
 - **If it closes during an apply:** check what was created before you run the apply again.
 
 ## Create the cluster from a workstation
