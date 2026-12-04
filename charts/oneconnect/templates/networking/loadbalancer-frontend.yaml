@@ -1,0 +1,20 @@
+{{- if and .Values.networking.loadBalancer.enabled .Values.networking.loadBalancer.frontend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-frontend
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontendoneconnect
+  {{- include "oneconnect.loadBalancerAnnotations" . | nindent 2 }}
+spec:
+  type: LoadBalancer
+  selector:
+    app: frontendoneconnect
+  ports:
+    - protocol: TCP
+      port: {{ .Values.networking.loadBalancer.frontend.port }}
+      targetPort: {{ .Values.services.frontend.port }}
+      name: http
+{{- end }}

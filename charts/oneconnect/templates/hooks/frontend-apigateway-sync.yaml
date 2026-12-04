@@ -1,0 +1,152 @@
+{{- $auto := default dict .Values.networking.loadBalancer.autoConfigureFrontend -}}
+{{- $autoEnabled := true -}}
+{{- if hasKey $auto "enabled" -}}
+{{- $autoEnabled = $auto.enabled -}}
+{{- end -}}
+{{- if and .Values.networking.loadBalancer.enabled .Values.networking.loadBalancer.apigateway.enabled .Values.services.frontend.enabled $autoEnabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-frontend-sync
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontend-apigateway-sync
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-frontend-sync
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontend-apigateway-sync
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-frontend-sync
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontend-apigateway-sync
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "oneconnect.fullname" . }}-frontend-sync
+    namespace: {{ .Values.global.namespace }}
+roleRef:
+  kind: Role
+  name: {{ include "oneconnect.fullname" . }}-frontend-sync
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-frontend-apigateway-sync
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontend-apigateway-sync
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ default 900 $auto.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "oneconnect.labels" . | nindent 8 }}
+        app: frontend-apigateway-sync
+    spec:
+      serviceAccountName: {{ include "oneconnect.fullname" . }}-frontend-sync
+      restartPolicy: OnFailure
+      containers:
+        - name: sync-frontend-api-base
+          image: {{ default "bitnami/kubectl@sha256:8919c149c2e3d6860e0143c117900e64d71395172aaef0e01e604bb98c8e7ce0" $auto.kubectlImage | quote }}
+          imagePullPolicy: {{ default "IfNotPresent" $auto.imagePullPolicy | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+
+              NAMESPACE="{{ .Values.global.namespace }}"
+              APIGATEWAY_SERVICE="internal-apigateway"
+              FRONTEND_DEPLOYMENT="frontendoneconnect"
+              APIGATEWAY_PORT="{{ .Values.networking.loadBalancer.apigateway.port }}"
+              TIMEOUT_SECONDS={{ default 600 $auto.waitTimeoutSeconds }}
+              POLL_INTERVAL={{ default 10 $auto.pollIntervalSeconds }}
+
+              echo "Waiting for ApiGateway LoadBalancer endpoint..."
+              ENDPOINT=""
+              ELAPSED=0
+
+              while [ "$ELAPSED" -lt "$TIMEOUT_SECONDS" ]; do
+                IP=$(kubectl get svc "$APIGATEWAY_SERVICE" -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+                HOSTNAME=$(kubectl get svc "$APIGATEWAY_SERVICE" -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+
+                if [ -n "$IP" ]; then
+                  ENDPOINT="$IP"
+                  break
+                fi
+
+                if [ -n "$HOSTNAME" ]; then
+                  ENDPOINT="$HOSTNAME"
+                  break
+                fi
+
+                echo "ApiGateway endpoint is not ready yet. Retrying in ${POLL_INTERVAL}s..."
+                sleep "$POLL_INTERVAL"
+                ELAPSED=$((ELAPSED + POLL_INTERVAL))
+              done
+
+              if [ -z "$ENDPOINT" ]; then
+                echo "ERROR: ApiGateway LoadBalancer endpoint was not assigned after ${TIMEOUT_SECONDS}s."
+                kubectl get svc "$APIGATEWAY_SERVICE" -n "$NAMESPACE" -o wide || true
+                exit 1
+              fi
+
+              URL="http://${ENDPOINT}:${APIGATEWAY_PORT}"
+              echo "ApiGateway endpoint assigned: ${URL}"
+              echo "Updating frontend variable NEXT_PUBLIC_API_BASE..."
+
+              kubectl set env deployment/"$FRONTEND_DEPLOYMENT" -n "$NAMESPACE" NEXT_PUBLIC_API_BASE="$URL"
+              kubectl rollout status deployment/"$FRONTEND_DEPLOYMENT" -n "$NAMESPACE" --timeout={{ default "10m" $auto.rolloutTimeout }}
+
+              echo "Frontend configured successfully with NEXT_PUBLIC_API_BASE=${URL}"
+
+              # SOC 2 (D8): the gateway only answers CORS for allowlisted origins, so add the
+              # frontend LoadBalancer origin to CORS_ALLOWED_ORIGINS.
+              {{- if .Values.networking.loadBalancer.frontend.enabled }}
+              FRONTEND_SERVICE="internal-frontend"
+              FRONTEND_PORT="{{ .Values.networking.loadBalancer.frontend.port }}"
+              FE_ENDPOINT=""
+              ELAPSED=0
+              while [ "$ELAPSED" -lt "$TIMEOUT_SECONDS" ]; do
+                FE_ENDPOINT=$(kubectl get svc "$FRONTEND_SERVICE" -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+                [ -z "$FE_ENDPOINT" ] && FE_ENDPOINT=$(kubectl get svc "$FRONTEND_SERVICE" -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+                [ -n "$FE_ENDPOINT" ] && break
+                echo "Frontend endpoint is not ready yet. Retrying in ${POLL_INTERVAL}s..."
+                sleep "$POLL_INTERVAL"
+                ELAPSED=$((ELAPSED + POLL_INTERVAL))
+              done
+              if [ -n "$FE_ENDPOINT" ]; then
+                ORIGINS="http://${FE_ENDPOINT}:${FRONTEND_PORT}"
+                CONFIGURED={{ .Values.services.apigateway.env.CORS_ALLOWED_ORIGINS | default "" | quote }}
+                [ -n "$CONFIGURED" ] && ORIGINS="${CONFIGURED},${ORIGINS}"
+                kubectl set env deployment/apigateway -n "$NAMESPACE" CORS_ALLOWED_ORIGINS="$ORIGINS"
+                echo "ApiGateway CORS_ALLOWED_ORIGINS=${ORIGINS}"
+              else
+                echo "WARNING: frontend endpoint not assigned; set services.apigateway.env.CORS_ALLOWED_ORIGINS manually."
+              fi
+              {{- end }}
+{{- end }}

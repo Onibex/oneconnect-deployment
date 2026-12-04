@@ -1,0 +1,67 @@
+{{- if .Values.services.apigateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apigateway
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: apigateway
+spec:
+  replicas: {{ .Values.services.apigateway.replicas }}
+  selector:
+    matchLabels:
+      app: apigateway
+  template:
+    metadata:
+      labels:
+        app: apigateway
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+        - name: apigateway
+          image: "{{ .Values.images.apigateway.repository }}:{{ .Values.images.apigateway.tag }}"
+          imagePullPolicy: {{ .Values.images.apigateway.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.apigateway.port }}
+              name: http
+          env:
+            - name: AUTHURL
+              value: {{ .Values.services.apigateway.env.AUTHURL | quote }}
+            - name: SERVERPORT
+              value: {{ .Values.services.apigateway.env.SERVERPORT | quote }}
+            {{- with .Values.services.apigateway.env.CORS_ALLOWED_ORIGINS }}
+            - name: CORS_ALLOWED_ORIGINS
+              value: {{ . | quote }}
+            {{- end }}
+            - name: RATE_LIMIT_MAX_REQUESTS
+              value: {{ default "10" .Values.services.apigateway.env.RATE_LIMIT_MAX_REQUESTS | quote }}
+            - name: RATE_LIMIT_WINDOW_SECONDS
+              value: {{ default "60" .Values.services.apigateway.env.RATE_LIMIT_WINDOW_SECONDS | quote }}
+            - name: AUTH_SOFTAUTHTOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.appSecretName" . }}
+                  key: soft-token
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.apigateway.port }}
+            initialDelaySeconds: {{ .Values.services.apigateway.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.apigateway.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- toYaml .Values.services.apigateway.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.apigateway.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      restartPolicy: Always
+{{- end }}

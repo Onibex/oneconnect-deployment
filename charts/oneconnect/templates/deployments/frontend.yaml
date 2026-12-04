@@ -1,0 +1,60 @@
+{{- if .Values.services.frontend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontendoneconnect
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontendoneconnect
+spec:
+  replicas: {{ .Values.services.frontend.replicas }}
+  selector:
+    matchLabels:
+      app: frontendoneconnect
+  template:
+    metadata:
+      labels:
+        app: frontendoneconnect
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+        - name: frontendoneconnect
+          image: "{{ .Values.images.frontend.repository }}:{{ .Values.images.frontend.tag }}"
+          imagePullPolicy: {{ .Values.images.frontend.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.frontend.port }}
+              name: http
+          env:
+            - name: NEXT_PUBLIC_API_BASE
+              value: "http://{{ .Values.networking.loadBalancer.apigateway.externalIP | default "apigateway.oneconnect.svc.cluster.local" }}:{{ .Values.services.apigateway.port }}"
+            - name: NEXT_PUBLIC_AUTH_PATH_API_BASE
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_AUTH_PATH_API_BASE | quote }}
+            - name: NEXT_PUBLIC_WORKSPACE_PATH_API_BASE
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_WORKSPACE_PATH_API_BASE | quote }}
+            - name: NEXT_PUBLIC_WORKSPACE_ID_PATH_API_BASE
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_WORKSPACE_ID_PATH_API_BASE | quote }}
+            - name: NEXT_PUBLIC_LOGS_PATH_API_BASE
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_LOGS_PATH_API_BASE | quote }}
+            - name: NEXT_PUBLIC_ENABLE_USERS_CREATION
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_ENABLE_USERS_CREATION | quote }}
+            - name: NEXT_PUBLIC_ENABLE_WORKSPACE_CREATION
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_ENABLE_WORKSPACE_CREATION | quote }}
+            - name: NEXT_PUBLIC_LEARN_URL
+              value: {{ .Values.services.frontend.env.NEXT_PUBLIC_LEARN_URL | quote }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.frontend.port }}
+            initialDelaySeconds: {{ .Values.services.frontend.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.frontend.readinessProbe.periodSeconds }}
+          securityContext:
+            {{- toYaml .Values.services.frontend.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.frontend.resources | nindent 12 }}
+      restartPolicy: Always
+{{- end }}

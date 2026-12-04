@@ -1,0 +1,114 @@
+🎉 OneConnect has been successfully deployed! 🎉
+
+Namespace: {{ .Values.global.namespace }}
+Release: {{ .Release.Name }}
+
+📋 DEPLOYMENT STATUS:
+
+To verify pod status:
+  kubectl get pods -n {{ .Values.global.namespace }}
+
+To view services:
+  kubectl get svc -n {{ .Values.global.namespace }}
+
+{{- if .Values.database.enabled }}
+
+🗄️  DATABASE (MariaDB):
+  MariaDB is being deployed as a StatefulSet.
+  It may take several minutes to be fully ready.
+  
+  Check status:
+    kubectl get statefulset database -n {{ .Values.global.namespace }}
+  
+  View logs:
+    kubectl logs -n {{ .Values.global.namespace }} database-0
+{{- end }}
+
+{{- if .Values.networking.loadBalancer.enabled }}
+
+🌐 APPLICATION ACCESS (LoadBalancer):
+
+  API Gateway:
+    Get external IP:
+      kubectl get svc internal-apigateway -n {{ .Values.global.namespace }}
+    
+    Once IP is assigned:
+      export APIGATEWAY_IP=$(kubectl get svc internal-apigateway -n {{ .Values.global.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+      echo "API Gateway: http://$APIGATEWAY_IP:{{ .Values.services.apigateway.port }}"
+
+  Frontend:
+    Get external IP:
+      kubectl get svc internal-frontend -n {{ .Values.global.namespace }}
+    
+    Once IP is assigned:
+      export FRONTEND_IP=$(kubectl get svc internal-frontend -n {{ .Values.global.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+      echo "Frontend: http://$FRONTEND_IP:{{ .Values.services.frontend.port }}"
+
+  NOTE: IPs may take a few minutes to be assigned.
+{{- end }}
+
+{{- if .Values.networking.ingress.enabled }}
+
+🌐 APPLICATION ACCESS (Ingress):
+
+  {{- range .Values.networking.ingress.hosts }}
+  - https://{{ .host }}
+  {{- end }}
+
+  Check Ingress status:
+    kubectl get ingress -n {{ .Values.global.namespace }}
+{{- end }}
+
+📊 MONITORING:
+
+  View service logs:
+    kubectl logs -n {{ .Values.global.namespace }} deployment/apigateway -f
+
+  View events:
+    kubectl get events -n {{ .Values.global.namespace }} --sort-by='.lastTimestamp'
+
+  Describe a pod:
+    kubectl describe pod -n {{ .Values.global.namespace }} <pod-name>
+
+🔧 USEFUL COMMANDS:
+
+  Update deployment:
+    helm upgrade {{ .Release.Name }} . -n {{ .Values.global.namespace }} --values values.yaml
+
+  View current values:
+    helm get values {{ .Release.Name }} -n {{ .Values.global.namespace }}
+
+  Rollback to previous version:
+    helm rollback {{ .Release.Name }} -n {{ .Values.global.namespace }}
+
+  View release history:
+    helm history {{ .Release.Name }} -n {{ .Values.global.namespace }}
+
+  Uninstall:
+    helm uninstall {{ .Release.Name }} -n {{ .Values.global.namespace }}
+
+{{- if .Values.services.builder.enabled }}
+
+⚙️  BUILDER SERVICE:
+  The Builder service has RBAC permissions to create deployments dynamically.
+  ServiceAccount: {{ .Values.services.builder.serviceAccount.name }}
+{{- end }}
+
+{{- if .Values.services.otel.enabled }}
+
+📡 OPENTELEMETRY:
+  OpenTelemetry Collector is configured for:
+  - Traces → Jaeger ({{ .Values.otelCollector.config.jaegerEndpoint }})
+  - Logs → Loki ({{ .Values.otelCollector.config.lokiEndpoint }})
+  - Metrics → Prometheus (port {{ .Values.services.otel.ports.prometheus }})
+{{- end }}
+
+⚠️  IMPORTANT:
+  - Ensure Docker Hub credentials are configured correctly
+  - Verify the database is fully ready before services attempt to connect
+  - Services have readiness probes that may take up to 5 minutes to be ready
+
+📚 DOCUMENTATION:
+  For more information, see the chart's README.md.
+
+Thank you for using OneConnect! 🚀

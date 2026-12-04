@@ -1,0 +1,19 @@
+{{- if .Values.services.cwcback.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: cwcback
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: cwcback
+spec:
+  type: {{ .Values.services.cwcback.type }}
+  selector:
+    app: cwcback
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.cwcback.port }}
+      targetPort: {{ .Values.services.cwcback.port }}
+      name: http
+{{- end }}

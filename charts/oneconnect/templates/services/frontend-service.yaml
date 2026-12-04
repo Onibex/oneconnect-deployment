@@ -1,0 +1,19 @@
+{{- if .Values.services.frontend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontendoneconnect
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: frontendoneconnect
+spec:
+  type: {{ .Values.services.frontend.type }}
+  selector:
+    app: frontendoneconnect
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.frontend.port }}
+      targetPort: {{ .Values.services.frontend.port }}
+      name: http
+{{- end }}

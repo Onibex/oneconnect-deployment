@@ -1,0 +1,75 @@
+{{- /*
+"Default Local Kafka" connection: inserts its row in prd_builder.kafka_secret. The Secret is in
+default-local-kafka-secret.yaml; both use the same switch.
+- A hook (post-install, post-upgrade) and not part of database-config: that one is a plain Job, and
+  changing its pod template would make "helm upgrade" fail (immutable field). As a hook it also
+  reaches existing installations on the next "helm upgrade".
+- Same id, secret_name and company as the demo row of oneconnect-database (sql/demo/04-builder-rows.sql).
+- ON DUPLICATE KEY UPDATE id = id: if the row already exists (same id, or same company and
+  secret_name) it is left as it is, so edits of the display name in the UI are kept.
+- The table is created by 03-builder-schema.sql in the init of the database image; the Job waits for it.
+*/}}
+{{- if and .Values.defaultLocalKafka.enabled .Values.database.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-default-local-kafka
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: default-local-kafka
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 10
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      name: {{ include "oneconnect.fullname" . }}-default-local-kafka
+      labels:
+        {{- include "oneconnect.labels" . | nindent 8 }}
+        app: default-local-kafka
+    spec:
+      restartPolicy: OnFailure
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+      - name: default-local-kafka
+        image: mariadb:12.3.3
+        {{- include "oneconnect.databaseClientSecurityContext" . | nindent 8 }}
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          # Password with -p, like database-config: with MYSQL_PWD the client counts the login as
+          # passwordless and turns off the verification of the server certificate.
+          db() { mariadb -h database.{{ .Values.global.namespace }}.svc.cluster.local -P {{ .Values.database.port }} -uroot -p"${MARIADB_ROOT_PASSWORD}" "$@"; }
+          echo "Waiting for prd_builder.kafka_secret..."
+          RETRY_COUNT=0
+          until db -e "SELECT 1 FROM prd_builder.kafka_secret LIMIT 1" >/dev/null 2>&1; do
+            RETRY_COUNT=$((RETRY_COUNT+1))
+            if [ $RETRY_COUNT -ge 100 ]; then
+              echo "ERROR: prd_builder.kafka_secret is not reachable"
+              exit 1
+            fi
+            sleep 5
+          done
+          db <<'EOF'
+          INSERT INTO prd_builder.kafka_secret
+              (id, company_email, secret_name, display_name, description, deployment_type, created_at, updated_at)
+          VALUES
+              ('03b4cda0-68b7-4532-8869-1917bcca618c', 'poc@onibex.com', 'default-local-kafka', 'Default Local Kafka',
+               'Kafka of the cluster (kafka-platform), no security. Created by the Helm chart.', 'ONPREMISE', NOW(), NULL)
+          ON DUPLICATE KEY UPDATE id = id;
+          EOF
+          echo "Connection in prd_builder.kafka_secret:"
+          db -N -e "SELECT id, company_email, secret_name, display_name FROM prd_builder.kafka_secret WHERE company_email = 'poc@onibex.com' AND secret_name = 'default-local-kafka'"
+        env:
+        - name: MARIADB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "oneconnect.databaseSecretName" . }}
+              key: root-password
+{{- end }}

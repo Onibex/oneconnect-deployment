@@ -1,0 +1,19 @@
+{{- if .Values.services.builder.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: builder
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: builder
+spec:
+  type: {{ .Values.services.builder.type }}
+  selector:
+    app: builder
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.builder.port }}
+      targetPort: {{ .Values.services.builder.port }}
+      name: http
+{{- end }}

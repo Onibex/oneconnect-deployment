@@ -1,0 +1,32 @@
+# ============================================================================
+# AWS (Amazon Web Services EKS) - Overrides para kafka-platform
+# Uso: helm install kafka-platform ./kafka-platform \
+#        --values kafka-platform/values.yaml \
+#        --values kafka-platform/values-aws.yaml
+# ============================================================================
+
+# Storage class AWS
+nodePool:
+  storage:
+    class: gp3
+
+akhq:
+  loadBalancer:
+    enabled: true
+    port: 8080
+    # AWS Load Balancer Controller (type=external) -> NLB con target-type IP:
+    # el balanceador apunta DIRECTO al pod de AKHQ, no a los nodos. Así se
+    # reconcilia solo ante reprogramacion del pod o rotacion del node group y
+    # evita el "ELB clasico" legacy (registra instancias/nodos) que aceptaba el
+    # TCP pero se quedaba sin backend -> "Empty reply" / AKHQ caido.
+    # Requiere que el AWS Load Balancer Controller este instalado en el cluster.
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-type: "external"
+      service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+      service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+    # Con loadBalancer.type=internal (default) el NLB es interno.
+    # Para exponer AKHQ publico: --set loadBalancer.type=external (NLB internet-facing).
+    internalAnnotations:
+      service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+    externalAnnotations:
+      service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"

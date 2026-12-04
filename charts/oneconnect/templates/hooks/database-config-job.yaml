@@ -1,0 +1,84 @@
+{{- if .Values.database.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-database-config
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: database-config
+spec:
+  backoffLimit: 10
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      name: {{ include "oneconnect.fullname" . }}-database-config
+      labels:
+        {{- include "oneconnect.labels" . | nindent 8 }}
+        app: database-config
+    spec:
+      restartPolicy: OnFailure
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+      - name: database-config
+        image: mariadb:12.3.3
+        {{- include "oneconnect.databaseClientSecurityContext" . | nindent 8 }}
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          echo "=== Database Configuration Job ==="
+          echo "Waiting for the database to be ready..."
+          MAX_RETRIES=60
+          RETRY_COUNT=0
+          
+          until mariadb -h database.{{ .Values.global.namespace }}.svc.cluster.local -uroot -p${MARIADB_ROOT_PASSWORD} -e "SELECT 1" >/dev/null 2>&1; do
+            RETRY_COUNT=$((RETRY_COUNT+1))
+            if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
+              echo "ERROR: Database did not become ready in time"
+              exit 1
+            fi
+            if [ $((RETRY_COUNT % 10)) -eq 0 ]; then
+              echo "Still waiting for the database... (attempt $RETRY_COUNT/$MAX_RETRIES)"
+            fi
+            sleep 5
+          done
+          
+          echo "✓ Database is ready. Configuring user privileges..."
+          mariadb -h database.{{ .Values.global.namespace }}.svc.cluster.local -uroot -p${MARIADB_ROOT_PASSWORD} <<EOF
+          CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+          GRANT ALL PRIVILEGES ON prd_auth.* TO '${DB_USER}'@'%';
+          GRANT ALL PRIVILEGES ON prd_builder.* TO '${DB_USER}'@'%';
+          GRANT ALL PRIVILEGES ON prd_cwcback.* TO '${DB_USER}'@'%';
+          GRANT ALL PRIVILEGES ON prd_metrics.* TO '${DB_USER}'@'%';
+          GRANT ALL PRIVILEGES ON prd_logs.* TO '${DB_USER}'@'%';
+          FLUSH PRIVILEGES;
+          EOF
+          
+          if [ $? -eq 0 ]; then
+            echo "✓ User '${DB_USER}' configured successfully!"
+            echo "✓ Granted privileges on: prd_auth, prd_builder, prd_cwcback, prd_metrics, prd_logs"
+          else
+            echo "ERROR: Failed to configure user privileges"
+            exit 1
+          fi
+          
+          echo "=== Configuration Complete ==="
+        env:
+        - name: MARIADB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "oneconnect.databaseSecretName" . }}
+              key: root-password
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "oneconnect.databaseSecretName" . }}
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "oneconnect.databaseSecretName" . }}
+              key: password
+{{- end }}

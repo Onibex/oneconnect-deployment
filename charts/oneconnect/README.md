@@ -1,0 +1,279 @@
+# OneConnect Helm Chart
+
+This Helm Chart deploys the OneConnect platform on Kubernetes, including all microservices, the MariaDB database, and necessary configurations.
+
+## Multi-Cloud Support
+
+This chart is optimized to work on **GCP (GKE)**, **Azure (AKS)**, and **AWS (EKS)**.
+
+
+
+## Prerequisites
+
+- Kubernetes 1.19+
+- Helm 3.0+
+- Docker Hub access (authentication token)
+- PersistentVolume provisioner (for the database and DataSyncHub)
+- **Cloud-specific:** Load Balancer Controller and CSI drivers according to cloud provider
+
+## Deployed Components
+
+- **API Gateway**: Entry gateway for all services
+- **Auth Service**: Authentication and authorization service
+- **Builder Service**: Dynamic workspace builder
+- **CWC Backend**: CWC backend
+- **DataSyncHub**: Data synchronization hub
+- **Email Builder**: Email builder
+- **Frontend**: Web user interface
+- **Logs Service**: Log management service
+- **Metrics Service**: Metrics service
+- **OpenTelemetry Collector**: Telemetry collector
+- **Database**: MariaDB 12.3 LTS relational database (StatefulSet `database`)
+
+## Quick Installation
+
+### Secrets (required)
+
+No credentials are stored in this repository. Put them in a `secrets.local.yaml` kept outside git
+(`database.rootPassword`, `database.password`, `appSecrets.jwtSecret`, `appSecrets.softToken`,
+`appSecrets.emailPassword`) or point `database.existingSecret` / `appSecrets.existingSecret` to Secrets
+you manage (e.g. AWS Secrets Manager + External Secrets). See DEPLOYMENT.md for the full template.
+
+### Installation by Cloud Provider (Standalone Files)
+
+> Run every command from the root of the `oneconnect-deployment` repository: the charts are in `charts/oneconnect` and `charts/kafka-platform`.
+
+Each `values-{cloud}.yaml` file contains all necessary configuration. The `datasynchub` namespace is created automatically.
+
+#### Google Cloud Platform (GKE)
+```bash
+helm install oneconnect charts/oneconnect \
+  --namespace oneconnect \
+  --create-namespace \
+  --values charts/oneconnect/values-gcp.yaml \
+  --values charts/oneconnect/secrets.local.yaml \
+  --set dockerHub.token=YOUR_TOKEN
+```
+
+#### Microsoft Azure (AKS)
+```bash
+helm install oneconnect charts/oneconnect \
+  --namespace oneconnect \
+  --create-namespace \
+  --values charts/oneconnect/values-azure.yaml \
+  --values charts/oneconnect/secrets.local.yaml \
+  --set dockerHub.token=YOUR_TOKEN
+```
+
+#### Amazon Web Services (EKS)
+```bash
+helm install oneconnect charts/oneconnect \
+  --namespace oneconnect \
+  --create-namespace \
+  --values charts/oneconnect/values-aws.yaml \
+  --values charts/oneconnect/secrets.local.yaml \
+  --set dockerHub.token=YOUR_TOKEN
+```
+
+
+
+
+### Basic Configuration
+
+The most important settings in `values.yaml`:
+
+```yaml
+# Docker Hub credentials
+dockerHub:
+  token: ""  # REQUIRED: Docker Hub token
+
+# Database (MariaDB) configuration
+database:
+  rootPassword: ""  # REQUIRED: set in secrets.local.yaml (never commit)
+  password: ""      # REQUIRED: set in secrets.local.yaml (never commit)
+  user: "adduser"
+
+# Networking
+networking:
+  ingress:
+    enabled: false  # Change to true to use Ingress
+  loadBalancer:
+    enabled: true   # Internal LoadBalancer by default
+```
+
+### Image Configuration
+
+You can change image versions:
+
+```yaml
+images:
+  apigateway:
+    tag: "v1.0.6"
+  auth:
+    tag: "v1.0.7"
+  # ... etc
+```
+
+### Default Local Kafka connection
+
+By default the chart creates a Kafka connection called "Default Local Kafka" for the company
+`poc@onibex.com`, pointing to the Kafka of the cluster (`kafka-platform`, no security). It creates the
+row in `prd_builder.kafka_secret` (post-install/post-upgrade Job) and the Secret
+`poc-onibex.com-default-local-kafka`, which builder needs to start the workspace pods.
+
+```yaml
+defaultLocalKafka:
+  enabled: true   # false: neither the row nor the Secret is created
+  bootstrapAddress: "kafka-cluster-kafka-bootstrap.kafka:9092"
+  schemaRegistryUrl: "http://schema-registry.kafka:8081"
+```
+
+If the connection is deleted or edited in the UI, the next `helm upgrade` creates it again and puts back
+these values. Setting `enabled: false` on an existing installation removes the Secret but not the row.
+
+### Resource Configuration
+
+Adjust resources for each service:
+
+```yaml
+services:
+  apigateway:
+    resources:
+      requests:
+        memory: "300Mi"
+        cpu: "50m"
+      limits:
+        memory: "800Mi"
+        cpu: "100m"
+```
+
+### Advanced Scheduling
+
+#### Tolerations
+
+```yaml
+scheduling:
+  tolerations:
+    - key: "node-type"
+      operator: "Equal"
+      value: "compute"
+      effect: "NoSchedule"
+```
+
+#### Node Affinity
+
+```yaml
+scheduling:
+  nodeAffinity:
+    enabled: true
+    rules:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: "node-type"
+            operator: "In"
+            values: ["compute"]
+```
+
+#### Pod Anti-Affinity
+
+```yaml
+scheduling:
+  podAntiAffinity:
+    enabled: true
+    rules:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+            - key: "app"
+              operator: "In"
+              values: ["apigateway"]
+          topologyKey: "kubernetes.io/hostname"
+```
+
+### Networking
+
+#### Using Ingress
+
+```yaml
+networking:
+  ingress:
+    enabled: true
+    className: istio
+    hosts:
+      - host: apigateway.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: apigateway
+                port: 9000
+    tls:
+      - secretName: tls-cert
+        hosts:
+          - apigateway.example.com
+```
+
+#### Using LoadBalancer
+
+```yaml
+networking:
+  loadBalancer:
+    enabled: true
+    type: internal
+    annotations:
+      networking.gke.io/load-balancer-type: "Internal"
+```
+
+## Upgrade
+
+```bash
+helm upgrade oneconnect charts/oneconnect \
+  --namespace oneconnect \
+  --values my-values.yaml \
+  --values charts/oneconnect/secrets.local.yaml
+```
+
+## Uninstallation
+
+```bash
+helm uninstall oneconnect --namespace oneconnect
+```
+
+To also delete the namespace:
+
+```bash
+kubectl delete namespace oneconnect
+kubectl delete namespace datasynchub
+```
+
+## Deployment Verification
+
+### View pod status
+
+```bash
+kubectl get pods -n oneconnect
+```
+
+### View services
+
+```bash
+kubectl get svc -n oneconnect
+```
+
+### View namespace events
+
+```bash
+kubectl get events -n oneconnect 
+```
+
+## Support
+
+For issues or questions, contact the OneConnect team.
+
+## License
+
+Copyright © OneConnect Team

@@ -1,0 +1,147 @@
+{{- if .Values.akhq.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: akhq-config
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+data:
+  application.yml: |
+    micronaut:
+      security:
+        enabled: true
+        token:
+          jwt:
+            signatures:
+              secret:
+                generator:
+                  secret: {{ required "akhq.security.jwtSecret is required" .Values.akhq.security.jwtSecret }}
+    akhq:
+      security:
+        default-group: no-roles
+        basic-auth:
+          {{- range .Values.akhq.security.users }}
+          - username: {{ .username }}
+            password: {{ required "akhq.security.users[].password (SHA-256) is required" .password }}
+            groups:
+              {{- range .groups }}
+              - {{ . }}
+              {{- end }}
+          {{- end }}
+      clients-defaults:
+        consumer:
+          properties:
+            default.api.timeout.ms: 1800000
+      connections:
+        kafka-server:
+          properties:
+            bootstrap.servers: "{{ .Values.kafka.name }}-kafka-bootstrap:{{ .Values.kafka.listeners.plain.port }}"
+            client.dns.lookup: use_all_dns_ips
+            request.timeout.ms: 60000
+            default.api.timeout.ms: 60000
+          schema-registry:
+            url: "http://{{ .Values.schemaRegistry.config.hostname }}:{{ .Values.schemaRegistry.port }}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: akhq
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.akhq.replicas }}
+  selector:
+    matchLabels:
+      app: akhq
+  template:
+    metadata:
+      labels:
+        app: akhq
+        {{- include "kafka-platform.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: akhq
+          image: "{{ .Values.akhq.image.repository }}:{{ .Values.akhq.image.tag }}"
+          imagePullPolicy: {{ .Values.akhq.image.pullPolicy }}
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: akhq-config
+              mountPath: /app/application.yml
+              subPath: application.yml
+          resources:
+            {{- toYaml .Values.akhq.resources | nindent 12 }}
+      volumes:
+        - name: akhq-config
+          configMap:
+            name: akhq-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: akhq
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: akhq
+  type: {{ .Values.akhq.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.akhq.service.port }}
+      targetPort: 8080
+{{- if .Values.akhq.loadBalancer.enabled }}
+---
+# Path A — LoadBalancer internet-facing para AKHQ
+apiVersion: v1
+kind: Service
+metadata:
+  name: akhq-lb
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+  {{- /* Merge the common annotations with the internal or external ones before writing them:
+         writing an empty map ("{}") and then more keys is not valid YAML (values-azure.yaml). */}}
+  {{- $annotations := deepCopy (.Values.akhq.loadBalancer.annotations | default dict) }}
+  {{- if eq .Values.loadBalancer.type "internal" }}
+  {{- $annotations = mergeOverwrite $annotations (.Values.akhq.loadBalancer.internalAnnotations | default dict) }}
+  {{- else }}
+  {{- $annotations = mergeOverwrite $annotations (.Values.akhq.loadBalancer.externalAnnotations | default dict) }}
+  {{- end }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  selector:
+    app: akhq
+  type: LoadBalancer
+  ports:
+    - name: http
+      port: {{ .Values.akhq.loadBalancer.port }}
+      targetPort: 8080
+{{- end }}
+{{- if .Values.akhq.serviceMapping.enabled }}
+{{- required "akhq.serviceMapping.subaccountId is required when akhq.serviceMapping.enabled is true" .Values.akhq.serviceMapping.subaccountId | printf "" -}}
+{{- required "akhq.serviceMapping.locationId is required when akhq.serviceMapping.enabled is true" .Values.akhq.serviceMapping.locationId | printf "" -}}
+---
+# Path B — ServiceMapping SAP Cloud Connector para AKHQ
+apiVersion: connectivityproxy.sap.com/v1
+kind: ServiceMapping
+metadata:
+  name: akhq-mapping
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kafka-platform.labels" . | nindent 4 }}
+spec:
+  type: TCP
+  subaccountId: {{ .Values.akhq.serviceMapping.subaccountId | quote }}
+  serviceId: {{ .Values.akhq.serviceMapping.serviceId | quote }}
+  internalAddress: "akhq.{{ .Values.global.namespace }}.svc.cluster.local:{{ .Values.akhq.service.port }}"
+  locationIds:
+    - {{ .Values.akhq.serviceMapping.locationId | quote }}
+{{- end }}
+{{- end }}

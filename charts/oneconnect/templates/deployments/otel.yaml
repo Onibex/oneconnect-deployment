@@ -1,0 +1,54 @@
+{{- if .Values.services.otel.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: otel-collector
+spec:
+  replicas: {{ .Values.services.otel.replicas }}
+  selector:
+    matchLabels:
+      app: otel-collector
+  template:
+    metadata:
+      labels:
+        app: otel-collector
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+        - name: otel-collector
+          image: "{{ .Values.images.otel.repository }}:{{ .Values.images.otel.tag }}"
+          imagePullPolicy: {{ .Values.images.otel.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.otel.ports.grpc }}
+              name: grpc
+            - containerPort: {{ .Values.services.otel.ports.http }}
+              name: http
+            - containerPort: {{ .Values.services.otel.ports.prometheus }}
+              name: prometheus
+          volumeMounts:
+            - name: otel-config
+              mountPath: /etc/otel
+          args:
+            - "--config=/etc/otel/otel-collector-config.yaml"
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.services.otel.resources | nindent 12 }}
+      volumes:
+        - name: otel-config
+          configMap:
+            name: otel-collector-config
+      restartPolicy: Always
+{{- end }}

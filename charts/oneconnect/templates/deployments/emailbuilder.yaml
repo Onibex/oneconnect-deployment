@@ -1,0 +1,55 @@
+{{- if .Values.services.emailbuilder.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: emailbuilder
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: emailbuilder
+spec:
+  replicas: {{ .Values.services.emailbuilder.replicas }}
+  selector:
+    matchLabels:
+      app: emailbuilder
+  template:
+    metadata:
+      labels:
+        app: emailbuilder
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+        - name: emailbuilder
+          image: "{{ .Values.images.emailbuilder.repository }}:{{ .Values.images.emailbuilder.tag }}"
+          imagePullPolicy: {{ .Values.images.emailbuilder.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.emailbuilder.port }}
+              name: http
+          env:
+            - name: EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.appSecretName" . }}
+                  key: email-password
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.emailbuilder.port }}
+            initialDelaySeconds: {{ .Values.services.emailbuilder.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.emailbuilder.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- toYaml .Values.services.emailbuilder.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.emailbuilder.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      restartPolicy: Always
+{{- end }}

@@ -1,0 +1,12 @@
+# Solo crear namespace de DataSyncHub automáticamente
+# El namespace principal (oneconnect) se crea con --create-namespace en el comando helm
+{{- if .Values.datasynchub.persistence.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.datasynchub.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/resource-policy": keep
+{{- end }}

@@ -1,0 +1,19 @@
+{{- if .Values.services.metrics.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: metrics
+spec:
+  type: {{ .Values.services.metrics.type }}
+  selector:
+    app: metrics
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.metrics.port }}
+      targetPort: {{ .Values.services.metrics.port }}
+      name: http
+{{- end }}

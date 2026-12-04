@@ -1,0 +1,132 @@
+# ============================================================
+# Global
+# ============================================================
+global:
+  namespace: kafka
+
+# ============================================================
+# Load Balancer
+# internal: solo accesible dentro de la VPC/VNet
+# external: accesible desde internet
+# Override: --set loadBalancer.type=external
+# ============================================================
+loadBalancer:
+  type: internal
+
+# ============================================================
+# Kafka Node Pool (infraestructura: nodos broker + controller)
+# ============================================================
+nodePool:
+  name: main-pool
+  replicas: 1
+  roles:
+    - controller
+    - broker
+  storage:
+    size: 30Gi
+    deleteClaim: false
+    class: gp3
+  resources:
+    requests:
+      memory: "2Gi"
+      cpu: "0.5"
+    limits:
+      memory: "4Gi"
+      cpu: "1"
+
+# ============================================================
+# Kafka Cluster (lógica: listeners, KRaft, replicación)
+# ============================================================
+kafka:
+  name: kafka-cluster
+  version: "4.2.0"
+  metadataVersion: "4.2-IV0"
+  listeners:
+    plain:
+      port: 9092
+      tls: false
+    tls:
+      port: 9093
+      tls: true
+  config:
+    offsetsTopicReplicationFactor: 1
+    transactionStateLogReplicationFactor: 1
+    transactionStateLogMinIsr: 1
+    defaultReplicationFactor: 1
+    minInsyncReplicas: 1
+    numPartitions: 1
+
+# ============================================================
+# Schema Registry (Confluent — gestión de esquemas Avro)
+# ============================================================
+schemaRegistry:
+  enabled: true
+  replicas: 1
+  image:
+    repository: "confluentinc/cp-schema-registry"
+    tag: "7.6.0"
+    pullPolicy: IfNotPresent
+  port: 8081
+  service:
+    type: ClusterIP
+  config:
+    bootstrapServers: "PLAINTEXT://kafka-cluster-kafka-bootstrap:9092"
+    listeners: "http://0.0.0.0:8081"
+    hostname: "schema-registry"
+    schemasTopic: "_schemas"
+    schemasTopicReplicationFactor: "1"
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+
+# ============================================================
+# AKHQ (Kafka UI) — interfaz web para gestión del cluster
+# Password: SHA-256 del password deseado (obligatorio, sin default)
+# Generar hash: echo -n "tupassword" | sha256sum
+# Pasar con --set akhq.security.jwtSecret=... --set akhq.security.users[0].password=...
+# ============================================================
+akhq:
+  enabled: true
+  replicas: 1
+  image:
+    repository: "tchiotludo/akhq"
+    tag: "0.27.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  security:
+    # Obligatorio: clave aleatoria de mínimo 32 chars (openssl rand -hex 32)
+    jwtSecret: ""
+    users:
+      - username: admin
+        # Obligatorio: SHA-256 del password del admin
+        password: ""
+        groups:
+          - admin
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "250m"
+
+  # ---- Path A: LoadBalancer ----
+  # Habilitar vía values-aws.yaml / values-gcp.yaml / values-azure.yaml
+  loadBalancer:
+    enabled: false
+    port: 8080
+    annotations: {}
+
+  # ---- Path B: ServiceMapping (SAP Cloud Connector) ----
+  # Habilitar cuando se use el modo Cloud Connector (Path B)
+  serviceMapping:
+    enabled: false
+    subaccountId: ""   # Obligatorio cuando enabled=true
+    locationId: ""     # Obligatorio cuando enabled=true
+    serviceId: "akhq-kafka"

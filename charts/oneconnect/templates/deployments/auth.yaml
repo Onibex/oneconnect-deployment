@@ -1,0 +1,91 @@
+{{- if .Values.services.auth.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: auth
+spec:
+  replicas: {{ .Values.services.auth.replicas }}
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+        {{- include "oneconnect.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "oneconnect.tolerations" . | nindent 6 }}
+      {{- include "oneconnect.affinity" . | nindent 6 }}
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      initContainers:
+        {{- include "oneconnect.database.initContainer" . | nindent 8 }}
+      containers:
+        - name: auth
+          image: "{{ .Values.images.auth.repository }}:{{ .Values.images.auth.tag }}"
+          imagePullPolicy: {{ .Values.images.auth.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.services.auth.port }}
+              name: http
+          env:
+            - name: CHANGEPASSWORDTOKEN_CADUCITYMS
+              value: {{ .Values.services.auth.env.CHANGEPASSWORDTOKEN_CADUCITYMS | quote }}
+            - name: EMAILTEMPLATE_CHANGEPASSWORDSUBJECT
+              value: {{ .Values.services.auth.env.EMAILTEMPLATE_CHANGEPASSWORDSUBJECT | quote }}
+            - name: EMAILTEMPLATE_CHANGEPASSWORDTEMPLATE
+              value: {{ .Values.services.auth.env.EMAILTEMPLATE_CHANGEPASSWORDTEMPLATE | quote }}
+            - name: EMAILTEMPLATE_CHANGEPASSWORDURL
+              value: "http://{{ .Values.networking.loadBalancer.frontend.externalIP | default "PENDING" }}:{{ .Values.services.frontend.port }}/authentication/password-reset?id="
+            - name: EMAILTEMPLATE_PRESIGNUPLOGO
+              value: "http://{{ .Values.networking.loadBalancer.frontend.externalIP | default "PENDING" }}:{{ .Values.services.frontend.port }}/static/email/OnibexDarkLogo250.png"
+            - name: EMAILTEMPLATE_PRESIGNUPSUBJECT
+              value: {{ .Values.services.auth.env.EMAILTEMPLATE_PRESIGNUPSUBJECT | quote }}
+            - name: EMAILTEMPLATE_PRESIGNUPTEMPLATE
+              value: {{ .Values.services.auth.env.EMAILTEMPLATE_PRESIGNUPTEMPLATE | quote }}
+            - name: EMAILTEMPLATE_PRESIGNUPURL
+              value: "https://{{ .Values.networking.loadBalancer.frontend.externalIP | default "PENDING" }}:{{ .Values.services.frontend.port }}/authentication/register?id="
+            - name: JWT_EXPIRATIONMS
+              value: {{ .Values.services.auth.env.JWT_EXPIRATIONMS | quote }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.appSecretName" . }}
+                  key: jwt-secret
+            - name: SERVER_PORT
+              value: {{ .Values.services.auth.env.SERVER_PORT | quote }}
+            - name: SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_EMAILSERVICE_URL
+              value: {{ .Values.services.auth.env.SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_EMAILSERVICE_URL | quote }}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: password
+            - name: SPRING_DATASOURCE_URL
+              value: {{ include "oneconnect.database.authUrl" . | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "oneconnect.databaseSecretName" . }}
+                  key: username
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.services.auth.port }}
+            initialDelaySeconds: {{ .Values.services.auth.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.services.auth.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- toYaml .Values.services.auth.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.services.auth.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      restartPolicy: Always
+{{- end }}

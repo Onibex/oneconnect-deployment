@@ -1,0 +1,19 @@
+{{- if .Values.services.logs.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: logs
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: logs
+spec:
+  type: {{ .Values.services.logs.type }}
+  selector:
+    app: logs
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.logs.port }}
+      targetPort: {{ .Values.services.logs.port }}
+      name: http
+{{- end }}

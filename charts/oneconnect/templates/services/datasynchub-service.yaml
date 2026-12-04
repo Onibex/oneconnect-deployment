@@ -1,0 +1,19 @@
+{{- if .Values.services.datasynchub.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: datasynchub
+  namespace: {{ .Values.datasynchub.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: datasynchub
+spec:
+  type: {{ .Values.services.datasynchub.type }}
+  selector:
+    app: datasynchub
+  ports:
+    - protocol: TCP
+      port: {{ .Values.services.datasynchub.port }}
+      targetPort: {{ .Values.services.datasynchub.port }}
+      name: http
+{{- end }}
