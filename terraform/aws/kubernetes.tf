@@ -12,10 +12,14 @@ resource "kubernetes_storage_class_v1" "gp3" {
   volume_binding_mode    = "WaitForFirstConsumer"
   allow_volume_expansion = true
 
-  parameters = {
-    type      = "gp3"
-    encrypted = "true"
-  }
+  # With ebs_kms_key_arn, the volumes are encrypted with the customer's KMS key
+  parameters = merge(
+    {
+      type      = "gp3"
+      encrypted = "true"
+    },
+    local.ebs_kms_key_arn != null ? { kmsKeyId = local.ebs_kms_key_arn } : {}
+  )
 
   depends_on = [module.eks]
 }
@@ -41,7 +45,7 @@ resource "helm_release" "aws_load_balancer_controller" {
   }
   set {
     name  = "vpcId"
-    value = module.vpc.vpc_id
+    value = local.vpc_id
   }
   set {
     name  = "serviceAccount.name"
