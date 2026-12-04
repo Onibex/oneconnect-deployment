@@ -2,9 +2,19 @@
 aws_region   = "us-east-1"              # CONFIRM with the customer
 cluster_name = "smartgateway"
 customer     = "smartgateway"
-
-vpc_cidr     = "10.150.0.0/16"          # CONFIRM it does not overlap their networks
 k8s_version  = "1.35"                   # must be in EKS standard support
+
+# --- Option A (default): a new VPC ---
+vpc_cidr = "10.150.0.0/16"              # /20 or larger; CONFIRM it does not overlap their networks
+
+# --- Option B: an existing VPC of the customer (uncomment; vpc_cidr is not used) ---
+# existing_vpc_id                   = "vpc-xxxxxxxx"
+# existing_node_subnet_ids          = ["subnet-aaaa"]                    # nodes, pods and internal NLBs (needs a NAT route)
+# existing_control_plane_subnet_ids = ["subnet-bbbb", "subnet-cccc"]     # 2 or more Availability Zones
+
+# --- Optional, both options: security policies of the customer ---
+# ebs_kms_key_arn             = "arn:aws:kms:<region>:<account>:key/<id>"   # encrypt every EBS volume with their key
+# node_custom_launch_template = false                                       # only if an SCP denies ec2:CreateLaunchTemplate
 
 node_instance_types = ["m6a.xlarge"]
 node_desired_size   = 2

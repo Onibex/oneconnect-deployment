@@ -14,18 +14,18 @@ output "region" {
 }
 
 output "vpc_id" {
-  description = "VPC ID (for the customer's later VPN / TGW / peering setup)."
-  value       = module.vpc.vpc_id
+  description = "VPC ID: the new one (option A, for the customer's later VPN / TGW / peering setup) or the customer's (option B)."
+  value       = local.vpc_id
 }
 
 output "vpc_cidr" {
   description = "VPC CIDR block."
-  value       = module.vpc.vpc_cidr_block
+  value       = local.vpc_cidr
 }
 
 output "private_subnets" {
-  description = "Private subnet IDs (nodes and internal load balancers)."
-  value       = module.vpc.private_subnets
+  description = "Subnet IDs of the nodes and the internal load balancers."
+  value       = local.node_subnets
 }
 
 output "configure_kubectl" {

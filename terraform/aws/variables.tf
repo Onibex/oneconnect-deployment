@@ -24,12 +24,46 @@ variable "k8s_version" {
   default     = "1.35"
 }
 
-# The customer will connect this VPC to their network later (VPN / TGW / peering):
+# Option A. The customer will connect this VPC to their network later (VPN / TGW / peering):
 # the range must not overlap with theirs. 10.0.0.0/16 is avoided on purpose.
 variable "vpc_cidr" {
   type        = string
-  description = "VPC CIDR block (/16). Confirm with the customer that it does not overlap their networks."
+  description = "Option A: CIDR block of the new VPC (/20 or larger). Confirm with the customer that it does not overlap their networks. Not used with existing_vpc_id."
   default     = "10.150.0.0/16"
+}
+
+# --- Option B: install in an existing VPC of the customer (optional) ---
+# Leave existing_vpc_id empty to create a new VPC (option A).
+variable "existing_vpc_id" {
+  type        = string
+  description = "Option B: ID of an existing VPC, with DNS resolution and DNS hostnames enabled. When it is set, vpc_cidr is not used."
+  default     = ""
+}
+
+variable "existing_node_subnet_ids" {
+  type        = list(string)
+  description = "Option B: private subnets for the nodes, the pods and the internal load balancers. They need outbound internet access (a NAT route) to pull images. Every pod takes an IP from them."
+  default     = []
+}
+
+variable "existing_control_plane_subnet_ids" {
+  type        = list(string)
+  description = "Option B: subnets for the EKS control plane, in at least 2 Availability Zones; it uses a few IPs in each. Empty = the node subnets."
+  default     = []
+}
+
+# --- Security policies of the customer (optional, both options) ---
+variable "ebs_kms_key_arn" {
+  type        = string
+  description = "ARN of a customer-managed KMS key to encrypt every EBS volume: the node disks and the persistent volumes. Empty = the AWS managed key."
+  default     = ""
+}
+
+# Set it to false when a policy (SCP) denies ec2:CreateLaunchTemplate.
+variable "node_custom_launch_template" {
+  type        = bool
+  description = "Create a launch template for the nodes (gp3 encrypted root disk, KMS key, IMDSv2). false = EKS uses its own default launch template."
+  default     = true
 }
 
 # Sizing: Minimum_Requirements.md (POC) = 2 x m6a.xlarge (4 vCPU / 16 GB)
