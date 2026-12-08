@@ -47,6 +47,10 @@ No credentials are stored in this repository, and none should ever be committed.
 
 The OneConnect chart creates a ready-to-use Kafka connection, **Default Local Kafka**, that points to the Kafka of `kafka-platform`. Disable it with `--set defaultLocalKafka.enabled=false` if the platform will only use an external Kafka. See [`charts/oneconnect/README.md`](charts/oneconnect/README.md).
 
+## Documentation
+
+See the OneConnect documentation hub: https://github.com/Onibex/oneconnect-docs
+
 ## License
 
 Copyright (c) 2026 Onibex, LLC. Source-available under the PolyForm Strict License 1.0.0 or the PolyForm Free Trial License 1.0.0, at your option. See [`LICENSE.md`](LICENSE.md). For commercial licenses, see [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md).
