@@ -29,11 +29,11 @@ Run every command from the root of this repository.
    - On Azure and Google Cloud, the cluster must already exist.
 2. **Strimzi operator** `0.51.0`, in the `kafka` namespace.
 3. **`charts/kafka-platform`**, in the `kafka` namespace. Wait until the Kafka cluster is `Ready`.
-4. **`charts/oneconnect`**, in the `oneconnect` namespace. Use `--timeout 15m`: the services take about 5 minutes to become ready.
+4. **`charts/oneconnect`**, in the `oneconnect` namespace. Use `--timeout 20m`: the services take about 5 minutes to become ready, and then a post-install job connects the frontend to the API gateway.
 
 The namespaces `oneconnect`, `kafka` and `datasynchub` are fixed: the builder and the API gateway expect them.
 
-The full procedure, with the commands for each cloud, is in [`charts/oneconnect/DEPLOYMENT.md`](charts/oneconnect/DEPLOYMENT.md).
+The step-by-step guides, with the commands for each cloud, are in the OneConnect documentation: [AWS (EKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md) and [Azure (AKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Azure/SmartGateway_Helm_Chart_Azure.md). Check the [installation requirements](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Installation_Requirements.md) first. The secrets template is in [`charts/oneconnect/DEPLOYMENT.md`](charts/oneconnect/DEPLOYMENT.md).
 
 ## Secrets
 
