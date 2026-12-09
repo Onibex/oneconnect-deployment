@@ -131,6 +131,18 @@ defaultLocalKafka:
 If the connection is deleted or edited in the UI, the next `helm upgrade` creates it again and puts back
 these values. Setting `enabled: false` on an existing installation removes the Secret but not the row.
 
+Two more limits:
+
+- **The builder deletes it together with the last workspace that uses it.** When the last workspace of a
+  Kafka connection is deleted, the builder deletes the connection: its row and its Secret. This connection
+  is no exception, and it is back with the next `helm upgrade`.
+- **A Secret with the same name created outside Helm blocks the upgrade.** If
+  `poc-onibex.com-default-local-kafka` already exists without Helm's ownership metadata, for example because
+  the builder created it from a connection saved in the UI, `helm upgrade` fails with
+  `invalid ownership metadata`. Delete that Secret before the upgrade, or let the release adopt it: label it
+  `app.kubernetes.io/managed-by=Helm` and annotate it with `meta.helm.sh/release-name=<release>` and
+  `meta.helm.sh/release-namespace=<namespace of the release>`.
+
 ### Resource Configuration
 
 Adjust resources for each service:
