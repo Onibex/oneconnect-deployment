@@ -55,6 +55,63 @@ Use it when the customer's policy does not allow a new VPC or a range as large a
 - **Permission to tag the node subnets** with `kubernetes.io/role/internal-elb=1`. The Load Balancer Controller finds the subnets for internal load balancers by that tag.
 - **Only for public load balancers:** public subnets tagged `kubernetes.io/role/elb=1`, in the availability zones of the nodes. By default, the charts create internal load balancers.
 
+**Check the VPC before the first apply.** These commands only read. Terraform checks the DNS of the VPC, the node subnets, that every subnet belongs to the VPC and the availability zones of the control plane (see the messages below), but not these points. Set the values of the customer first:
+
+```bash
+REGION=<region>
+VPC=<vpc-id>
+NODES="<node-subnet-id>"   # the node subnets, separated by spaces
+KMS=""                     # the ARN of the customer's KMS key, only if they use one
+```
+
+1. **The free IPs of the node subnets.** A `/26` has 59 usable IPs, and the cluster alone, without the charts, uses 22. See the capacity below.
+
+   ```bash
+   aws ec2 describe-subnets --region $REGION --subnet-ids $NODES \
+     --query 'Subnets[].[SubnetId,AvailabilityZone,CidrBlock,AvailableIpAddressCount]' --output table
+   ```
+
+2. **The outbound internet access of the node subnets.** Each one must route `0.0.0.0/0` to a NAT gateway (`nat-…`) or to a Transit Gateway (`tgw-…`). An internet gateway (`igw-…`) means a public subnet, which does not work for the nodes.
+
+   ```bash
+   for s in $NODES; do
+     echo "== $s"
+     aws ec2 describe-route-tables --region $REGION --filters Name=association.subnet-id,Values=$s \
+       --query "RouteTables[].Routes[?DestinationCidrBlock=='0.0.0.0/0'].[NatGatewayId,TransitGatewayId,GatewayId]" --output text
+   done
+   ```
+
+   If nothing is printed for a subnet, it uses the main route table of the VPC:
+
+   ```bash
+   aws ec2 describe-route-tables --region $REGION --filters Name=vpc-id,Values=$VPC Name=association.main,Values=true \
+     --query "RouteTables[].Routes[?DestinationCidrBlock=='0.0.0.0/0'].[NatGatewayId,TransitGatewayId,GatewayId]" --output text
+   ```
+
+3. **Whether the node subnets already have the tag** `kubernetes.io/role/internal-elb`, for example because another cluster uses them. If they do, keep the tag when you destroy (see [Destroy](#destroy)).
+
+   ```bash
+   aws ec2 describe-tags --region $REGION \
+     --filters Name=resource-id,Values=${NODES// /,} Name=key,Values=kubernetes.io/role/internal-elb \
+     --query 'Tags[].[ResourceId,Value]' --output text
+   ```
+
+4. **Only with a KMS key of the customer:** the key must show `SYMMETRIC_DEFAULT ENCRYPT_DECRYPT Enabled`, and the service-linked role of Auto Scaling must exist (see [Security policies of the customer](#security-policies-of-the-customer)).
+
+   ```bash
+   aws kms describe-key --region $REGION --key-id "$KMS" --query 'KeyMetadata.[KeySpec,KeyUsage,KeyState]' --output text
+   aws iam get-role --role-name AWSServiceRoleForAutoScaling --query Role.Arn --output text
+   ```
+
+**If the VPC or the subnets do not meet the requirements**, the first plan stops before it creates anything, with one of these messages:
+
+| Message | What is missing |
+|---|---|
+| `existing_vpc_id: the VPC needs DNS resolution and DNS hostnames enabled.` | DNS resolution and DNS hostnames, enabled in the VPC by the customer |
+| `existing_node_subnet_ids: give at least one private subnet for the nodes.` | The node subnet, in `terraform.tfvars` |
+| `Every subnet in existing_node_subnet_ids and existing_control_plane_subnet_ids must belong to existing_vpc_id.` | A subnet of another VPC is listed: check the IDs |
+| `The EKS control plane needs subnets in at least 2 Availability Zones. List them in existing_control_plane_subnet_ids.` | One more control plane subnet, in another availability zone |
+
 **What changes compared with option A:**
 - **The VPC CNI takes IPs as the pods need them** (`WARM_IP_TARGET=2`, `MINIMUM_IP_TARGET=10`). Each node starts with 11 IPs, its own and 10 for pods, and keeps 2 spare. With the defaults, which option A keeps, each node also holds a whole spare network interface (14 IPs on an `m6a.xlarge`).
 - **The nodes run only in the availability zones of the node subnets.** With a single subnet, OneConnect depends on that one zone.
