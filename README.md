@@ -10,7 +10,7 @@ Everything needed to deploy **Onibex OneConnect** on Kubernetes: Helm charts, cl
 | [`charts/kafka-platform`](charts/kafka-platform) | Kafka in KRaft mode with Strimzi (node pool and cluster), Schema Registry and AKHQ. The builder creates a Kafka Connect deployment per workspace |
 | [`terraform/aws`](terraform/aws) | Terraform for AWS: the VPC, the EKS cluster and its nodes, the `gp3` StorageClass and the AWS Load Balancer Controller *(Azure and Google Cloud: coming next)* |
 | `scripts/` | Install and operation scripts *(coming next)* |
-| `docs/` | Step-by-step guides per cloud *(coming next)* |
+| [OneConnect documentation](https://github.com/Onibex/oneconnect-docs) | Step-by-step installation guides: [AWS (EKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md) and [Azure (AKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Azure/SmartGateway_Helm_Chart_Azure.md) |
 
 Both charts include values files per cloud:
 
@@ -39,9 +39,9 @@ The step-by-step guides, with the commands for each cloud, are in the OneConnect
 
 No credentials are stored in this repository, and none should ever be committed. Pass them with `--set`, with a `secrets.local.yaml` file (ignored by git), or through Secrets you manage (`database.existingSecret`, `appSecrets.existingSecret`):
 
-- `dockerHub.token`: pull token for the private images;
 - `database.rootPassword` and `database.password`;
-- `appSecrets.jwtSecret`, `appSecrets.softToken` and `appSecrets.emailPassword`.
+- `appSecrets.jwtSecret`, `appSecrets.softToken` and `appSecrets.emailPassword`;
+- optional: `dockerHub.createSecret=true` with `dockerHub.username` and `dockerHub.token`, only to pull with your own Docker Hub account. The images are public, so the default needs no account.
 
 ## Default Local Kafka connection
 

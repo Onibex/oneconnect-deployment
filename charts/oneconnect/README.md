@@ -12,7 +12,7 @@ This chart is optimized to work on **GCP (GKE)**, **Azure (AKS)**, and **AWS (EK
 
 - Kubernetes 1.19+
 - Helm 3.0+
-- Docker Hub access (authentication token)
+- Outbound access from the nodes to Docker Hub. The images are public: no account or token is needed
 - PersistentVolume provisioner (for the database and DataSyncHub)
 - **Cloud-specific:** Load Balancer Controller and CSI drivers according to cloud provider
 
@@ -52,7 +52,7 @@ helm install oneconnect charts/oneconnect \
   --create-namespace \
   --values charts/oneconnect/values-gcp.yaml \
   --values charts/oneconnect/secrets.local.yaml \
-  --set dockerHub.token=YOUR_TOKEN
+  --timeout 20m
 ```
 
 #### Microsoft Azure (AKS)
@@ -62,7 +62,7 @@ helm install oneconnect charts/oneconnect \
   --create-namespace \
   --values charts/oneconnect/values-azure.yaml \
   --values charts/oneconnect/secrets.local.yaml \
-  --set dockerHub.token=YOUR_TOKEN
+  --timeout 20m
 ```
 
 #### Amazon Web Services (EKS)
@@ -72,8 +72,10 @@ helm install oneconnect charts/oneconnect \
   --create-namespace \
   --values charts/oneconnect/values-aws.yaml \
   --values charts/oneconnect/secrets.local.yaml \
-  --set dockerHub.token=YOUR_TOKEN
+  --timeout 20m
 ```
+
+Use `--timeout 20m`: the services take about 5 minutes to become ready, and then a post-install job connects the frontend to the API gateway. With Helm's default of 5 minutes, that job fails.
 
 
 
@@ -83,9 +85,12 @@ helm install oneconnect charts/oneconnect \
 The most important settings in `values.yaml`:
 
 ```yaml
-# Docker Hub credentials
+# Docker Hub: the images are public, so no credentials are needed.
+# Only to pull with your own Docker Hub account:
 dockerHub:
-  token: ""  # REQUIRED: Docker Hub token
+  createSecret: false  # true creates docker-hub-credentials in oneconnect, datasynchub and kafka
+  username: ""         # required with createSecret: true
+  token: ""            # required with createSecret: true (in secrets.local.yaml)
 
 # Database (MariaDB) configuration
 database:

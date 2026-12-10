@@ -24,11 +24,13 @@ appSecrets:
   emailPassword: ""   # optional: SMTP password or API key of the email service
 ```
 
-Until the container images are published, the charts pull them from a private Docker Hub repository. Request read-only access at `contact@onibex.com`, and add the token to the same file:
+The container images are public on Docker Hub, so no account or token is needed. Optionally, to pull them with your own Docker Hub account (for example, if many nodes share one public IP and reach the anonymous pull limit), add to the same file:
 
 ```yaml
 dockerHub:
-  token: "<read-only token>"
+  createSecret: true
+  username: "<your Docker Hub username>"
+  token: "<your Docker Hub access token>"
 ```
 
 `charts/kafka-platform/secrets.local.yaml` (AKHQ, only when `kafka-platform` is installed):
