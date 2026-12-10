@@ -5,10 +5,10 @@ Namespace : {{ .Values.global.namespace }}
 Kafka     : {{ .Values.kafka.name }} v{{ .Values.kafka.version }}
 NodePool  : {{ .Values.nodePool.name }} ({{ .Values.nodePool.replicas }} nodes)
 ──────────────────────────────────────────────────────────────────
-PREREQUISITE: The Strimzi Operator must be installed BEFORE
-applying this chart:
-  kubectl create -f 'https://strimzi.io/install/latest?namespace={{ .Values.global.namespace }}' \
-    -n {{ .Values.global.namespace }}
+PREREQUISITE: the Strimzi operator 0.51.0 must be installed BEFORE
+this chart, with Helm, as in the installation guides:
+  helm install strimzi-operator strimzi-kafka-operator --repo https://strimzi.io/charts/ \
+    --version 0.51.0 -n {{ .Values.global.namespace }} --create-namespace --wait --timeout 10m
 ──────────────────────────────────────────────────────────────────
 Check status:
   kubectl get pods -n {{ .Values.global.namespace }} -w
