@@ -41,6 +41,7 @@ No credentials are stored in this repository, and none should ever be committed.
 
 - `database.rootPassword` and `database.password`;
 - `appSecrets.jwtSecret`, `appSecrets.softToken` and `appSecrets.emailPassword`;
+- `defaultAccounts.adminPassword` and `defaultAccounts.defaultUserPassword`: the passwords of the two accounts of the console, `administrator@oneconnect.com` and `poc@onibex.com`. They are always values, also with `appSecrets.existingSecret`, because Helm hashes them;
 - optional: `dockerHub.createSecret=true` with `dockerHub.username` and `dockerHub.token`, only to pull with your own Docker Hub account. The images are public, so the default needs no account.
 
 ## Default Local Kafka connection

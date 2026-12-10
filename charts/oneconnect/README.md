@@ -36,7 +36,7 @@ This chart is optimized to work on **GCP (GKE)**, **Azure (AKS)**, and **AWS (EK
 
 No credentials are stored in this repository. Put them in a `secrets.local.yaml` kept outside git
 (`database.rootPassword`, `database.password`, `appSecrets.jwtSecret`, `appSecrets.softToken`,
-`appSecrets.emailPassword`) or point `database.existingSecret` / `appSecrets.existingSecret` to Secrets
+`appSecrets.emailPassword`, `defaultAccounts.adminPassword`, `defaultAccounts.defaultUserPassword`) or point `database.existingSecret` / `appSecrets.existingSecret` to Secrets
 you manage (e.g. AWS Secrets Manager + External Secrets). See DEPLOYMENT.md for the full template.
 
 ### Installation by Cloud Provider (Standalone Files)
@@ -117,6 +117,22 @@ images:
   auth:
     tag: "v1.0.7"
   # ... etc
+```
+
+### Default accounts of the console
+
+The database image creates two accounts with a default password that is the same in every
+installation: the administrator, `administrator@oneconnect.com`, and the default user,
+`poc@onibex.com`. The console cannot change their passwords, so a post-install/post-upgrade Job
+sets the ones in `defaultAccounts` (required, also with `appSecrets.existingSecret`). Helm hashes
+them with bcrypt: the Secret `oneconnect-default-accounts` keeps only the hashes. To change a
+password, change the value and run `helm upgrade`. Installations made with a chart before 1.1.1
+keep the default password until their next `helm upgrade` with these values.
+
+```yaml
+defaultAccounts:
+  adminPassword: ""        # 12 to 64 characters: uppercase, lowercase, number and special character
+  defaultUserPassword: ""
 ```
 
 ### Default Local Kafka connection

@@ -22,7 +22,12 @@ appSecrets:
   jwtSecret: "<random, 64 hex chars>"
   softToken: "<random>"
   emailPassword: ""   # optional: SMTP password or API key of the email service
+defaultAccounts:
+  adminPassword: "<password of administrator@oneconnect.com>"
+  defaultUserPassword: "<password of poc@onibex.com>"
 ```
+
+The two `defaultAccounts` passwords are the ones you log in to the console with, so do not generate them with `openssl rand -hex`: they need 12 to 64 characters, with an uppercase letter, a lowercase letter, a number and a special character. The chart sets them on every `helm install` and `helm upgrade`. To change one, change it in this file and run `helm upgrade`.
 
 The container images are public on Docker Hub, so no account or token is needed. Optionally, to pull them with your own Docker Hub account (for example, if many nodes share one public IP and reach the anonymous pull limit), add to the same file:
 
