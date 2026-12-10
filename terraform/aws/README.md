@@ -10,7 +10,7 @@ Creates the AWS infrastructure that the OneConnect charts run on:
 | Add-ons | CoreDNS, kube-proxy, VPC CNI and the EBS CSI driver |
 | For the charts | The `gp3` StorageClass and the AWS Load Balancer Controller `3.7.0`, which creates the NLBs for the frontend, the API gateway and AKHQ |
 
-It does not install OneConnect. Once the cluster is ready, follow the install order in the [repository README](../../README.md).
+It does not install OneConnect. Once the cluster is ready, follow the [installation guide for AWS](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md) in the OneConnect documentation, which also covers the requirements, the secrets and the first use. The install order is summarized in the [repository README](../../README.md).
 
 ## Before you start
 

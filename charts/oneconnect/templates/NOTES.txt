@@ -33,7 +33,7 @@ To view services:
       kubectl get svc internal-apigateway -n {{ .Values.global.namespace }}
     
     Once IP is assigned:
-      export APIGATEWAY_IP=$(kubectl get svc internal-apigateway -n {{ .Values.global.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+      export APIGATEWAY_IP=$(kubectl get svc internal-apigateway -n {{ .Values.global.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}{.status.loadBalancer.ingress[0].hostname}')
       echo "API Gateway: http://$APIGATEWAY_IP:{{ .Values.services.apigateway.port }}"
 
   Frontend:
@@ -41,10 +41,17 @@ To view services:
       kubectl get svc internal-frontend -n {{ .Values.global.namespace }}
     
     Once IP is assigned:
-      export FRONTEND_IP=$(kubectl get svc internal-frontend -n {{ .Values.global.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+      export FRONTEND_IP=$(kubectl get svc internal-frontend -n {{ .Values.global.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}{.status.loadBalancer.ingress[0].hostname}')
       echo "Frontend: http://$FRONTEND_IP:{{ .Values.services.frontend.port }}"
 
   NOTE: IPs may take a few minutes to be assigned.
+{{- end }}
+
+{{- if .Values.database.enabled }}
+
+🔑 CONSOLE LOGIN:
+  Administrator: administrator@oneconnect.com, with defaultAccounts.adminPassword
+  Default user:  poc@onibex.com, with defaultAccounts.defaultUserPassword
 {{- end }}
 
 {{- if .Values.networking.ingress.enabled }}
@@ -73,7 +80,10 @@ To view services:
 🔧 USEFUL COMMANDS:
 
   Update deployment:
-    helm upgrade {{ .Release.Name }} . -n {{ .Values.global.namespace }} --values values.yaml
+    Run the upgrade of the installation guide of your cloud, with the same values files
+    and secrets.local.yaml as the install:
+      AWS:   https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md#upgrade
+      Azure: https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Azure/SmartGateway_Helm_Chart_Azure.md#upgrade
 
   View current values:
     helm get values {{ .Release.Name }} -n {{ .Values.global.namespace }}
@@ -104,7 +114,7 @@ To view services:
 {{- end }}
 
 ⚠️  IMPORTANT:
-  - Ensure Docker Hub credentials are configured correctly
+  - Ensure the nodes can reach Docker Hub: the images are public and need no credentials
   - Verify the database is fully ready before services attempt to connect
   - Services have readiness probes that may take up to 5 minutes to be ready
 

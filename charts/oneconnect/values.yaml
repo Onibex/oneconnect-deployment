@@ -7,11 +7,16 @@ global:
 kafkaNamespace: kafka
 
 # Docker Hub configuration
+# The OneConnect images are public on Docker Hub: no account or token is needed.
+# Set createSecret to true, with your own username and token, only to pull with a
+# Docker Hub account of yours (for example, to avoid the anonymous pull limit).
+# global.imagePullSecrets keeps naming docker-hub-credentials: when the Secret does
+# not exist, Kubernetes only logs a warning and pulls without credentials.
 dockerHub:
-  createSecret: true
+  createSecret: false
   registry: "https://index.docker.io/v1/"
-  username: "onibexenjoy"
-  token: ""  # Set via --set or values override
+  username: ""  # Your Docker Hub username (only with createSecret: true)
+  token: ""     # Your Docker Hub access token (only with createSecret: true; put it in secrets.local.yaml)
 
 # Image configurations
 images:
@@ -106,6 +111,17 @@ appSecrets:
   jwtSecret: ""      # auth JWT signing key (min 64 hex chars)
   softToken: ""      # shared token producers/consumers use against the gateway
   emailPassword: ""  # SMTP API key for emailbuilder
+
+# Passwords of the two accounts that the database image creates in every installation: the
+# administrator (administrator@oneconnect.com) and the default user (poc@onibex.com). The image
+# gives them a default password that is the same everywhere, so a post-install/post-upgrade Job
+# sets these instead (Helm hashes them with bcrypt). Required with database.enabled, also with
+# appSecrets.existingSecret. Same rules as the console: 12 to 64 characters, with an uppercase
+# letter, a lowercase letter, a number and a special character. Put them in secrets.local.yaml.
+# The console cannot change these two passwords: change them here and run helm upgrade.
+defaultAccounts:
+  adminPassword: ""        # administrator@oneconnect.com
+  defaultUserPassword: ""  # poc@onibex.com
 
 # "Default Local Kafka": a ready-to-use Kafka connection that points to the Kafka of the
 # cluster (kafka-platform, no security), for the company poc@onibex.com.

@@ -12,7 +12,7 @@ This chart is optimized to work on **GCP (GKE)**, **Azure (AKS)**, and **AWS (EK
 
 - Kubernetes 1.19+
 - Helm 3.0+
-- Docker Hub access (authentication token)
+- Outbound access from the nodes to Docker Hub. The images are public: no account or token is needed
 - PersistentVolume provisioner (for the database and DataSyncHub)
 - **Cloud-specific:** Load Balancer Controller and CSI drivers according to cloud provider
 
@@ -36,7 +36,7 @@ This chart is optimized to work on **GCP (GKE)**, **Azure (AKS)**, and **AWS (EK
 
 No credentials are stored in this repository. Put them in a `secrets.local.yaml` kept outside git
 (`database.rootPassword`, `database.password`, `appSecrets.jwtSecret`, `appSecrets.softToken`,
-`appSecrets.emailPassword`) or point `database.existingSecret` / `appSecrets.existingSecret` to Secrets
+`appSecrets.emailPassword`, `defaultAccounts.adminPassword`, `defaultAccounts.defaultUserPassword`) or point `database.existingSecret` / `appSecrets.existingSecret` to Secrets
 you manage (e.g. AWS Secrets Manager + External Secrets). See DEPLOYMENT.md for the full template.
 
 ### Installation by Cloud Provider (Standalone Files)
@@ -52,7 +52,7 @@ helm install oneconnect charts/oneconnect \
   --create-namespace \
   --values charts/oneconnect/values-gcp.yaml \
   --values charts/oneconnect/secrets.local.yaml \
-  --set dockerHub.token=YOUR_TOKEN
+  --timeout 20m
 ```
 
 #### Microsoft Azure (AKS)
@@ -62,7 +62,7 @@ helm install oneconnect charts/oneconnect \
   --create-namespace \
   --values charts/oneconnect/values-azure.yaml \
   --values charts/oneconnect/secrets.local.yaml \
-  --set dockerHub.token=YOUR_TOKEN
+  --timeout 20m
 ```
 
 #### Amazon Web Services (EKS)
@@ -72,8 +72,10 @@ helm install oneconnect charts/oneconnect \
   --create-namespace \
   --values charts/oneconnect/values-aws.yaml \
   --values charts/oneconnect/secrets.local.yaml \
-  --set dockerHub.token=YOUR_TOKEN
+  --timeout 20m
 ```
+
+Use `--timeout 20m`: the services take about 5 minutes to become ready, and then a post-install job connects the frontend to the API gateway. With Helm's default of 5 minutes, that job fails.
 
 
 
@@ -83,9 +85,12 @@ helm install oneconnect charts/oneconnect \
 The most important settings in `values.yaml`:
 
 ```yaml
-# Docker Hub credentials
+# Docker Hub: the images are public, so no credentials are needed.
+# Only to pull with your own Docker Hub account:
 dockerHub:
-  token: ""  # REQUIRED: Docker Hub token
+  createSecret: false  # true creates docker-hub-credentials in oneconnect, datasynchub and kafka
+  username: ""         # required with createSecret: true
+  token: ""            # required with createSecret: true (in secrets.local.yaml)
 
 # Database (MariaDB) configuration
 database:
@@ -114,6 +119,22 @@ images:
   # ... etc
 ```
 
+### Default accounts of the console
+
+The database image creates two accounts with a default password that is the same in every
+installation: the administrator, `administrator@oneconnect.com`, and the default user,
+`poc@onibex.com`. The console cannot change their passwords, so a post-install/post-upgrade Job
+sets the ones in `defaultAccounts` (required, also with `appSecrets.existingSecret`). Helm hashes
+them with bcrypt: the Secret `oneconnect-default-accounts` keeps only the hashes. To change a
+password, change the value and run `helm upgrade`. Installations made with a chart before 1.1.1
+keep the default password until their next `helm upgrade` with these values.
+
+```yaml
+defaultAccounts:
+  adminPassword: ""        # 12 to 64 characters: uppercase, lowercase, number and special character
+  defaultUserPassword: ""
+```
+
 ### Default Local Kafka connection
 
 By default the chart creates a Kafka connection called "Default Local Kafka" for the company
@@ -130,6 +151,18 @@ defaultLocalKafka:
 
 If the connection is deleted or edited in the UI, the next `helm upgrade` creates it again and puts back
 these values. Setting `enabled: false` on an existing installation removes the Secret but not the row.
+
+Two more limits:
+
+- **The builder deletes it together with the last workspace that uses it.** When the last workspace of a
+  Kafka connection is deleted, the builder deletes the connection: its row and its Secret. This connection
+  is no exception, and it is back with the next `helm upgrade`.
+- **A Secret with the same name created outside Helm blocks the upgrade.** If
+  `poc-onibex.com-default-local-kafka` already exists without Helm's ownership metadata, for example because
+  the builder created it from a connection saved in the UI, `helm upgrade` fails with
+  `invalid ownership metadata`. Delete that Secret before the upgrade, or let the release adopt it: label it
+  `app.kubernetes.io/managed-by=Helm` and annotate it with `meta.helm.sh/release-name=<release>` and
+  `meta.helm.sh/release-namespace=<namespace of the release>`.
 
 ### Resource Configuration
 

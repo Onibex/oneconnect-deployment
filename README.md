@@ -10,7 +10,7 @@ Everything needed to deploy **Onibex OneConnect** on Kubernetes: Helm charts, cl
 | [`charts/kafka-platform`](charts/kafka-platform) | Kafka in KRaft mode with Strimzi (node pool and cluster), Schema Registry and AKHQ. The builder creates a Kafka Connect deployment per workspace |
 | [`terraform/aws`](terraform/aws) | Terraform for AWS: the VPC, the EKS cluster and its nodes, the `gp3` StorageClass and the AWS Load Balancer Controller *(Azure and Google Cloud: coming next)* |
 | `scripts/` | Install and operation scripts *(coming next)* |
-| `docs/` | Step-by-step guides per cloud *(coming next)* |
+| [OneConnect documentation](https://github.com/Onibex/oneconnect-docs) | Step-by-step installation guides: [AWS (EKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md) and [Azure (AKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Azure/SmartGateway_Helm_Chart_Azure.md) |
 
 Both charts include values files per cloud:
 
@@ -29,19 +29,20 @@ Run every command from the root of this repository.
    - On Azure and Google Cloud, the cluster must already exist.
 2. **Strimzi operator** `0.51.0`, in the `kafka` namespace.
 3. **`charts/kafka-platform`**, in the `kafka` namespace. Wait until the Kafka cluster is `Ready`.
-4. **`charts/oneconnect`**, in the `oneconnect` namespace. Use `--timeout 15m`: the services take about 5 minutes to become ready.
+4. **`charts/oneconnect`**, in the `oneconnect` namespace. Use `--timeout 20m`: the services take about 5 minutes to become ready, and then a post-install job connects the frontend to the API gateway.
 
 The namespaces `oneconnect`, `kafka` and `datasynchub` are fixed: the builder and the API gateway expect them.
 
-The full procedure, with the commands for each cloud, is in [`charts/oneconnect/DEPLOYMENT.md`](charts/oneconnect/DEPLOYMENT.md).
+The step-by-step guides, with the commands for each cloud, are in the OneConnect documentation: [AWS (EKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md) and [Azure (AKS)](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Azure/SmartGateway_Helm_Chart_Azure.md). Check the [installation requirements](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Installation_Requirements.md) first. The secrets template is in [`charts/oneconnect/DEPLOYMENT.md`](charts/oneconnect/DEPLOYMENT.md).
 
 ## Secrets
 
 No credentials are stored in this repository, and none should ever be committed. Pass them with `--set`, with a `secrets.local.yaml` file (ignored by git), or through Secrets you manage (`database.existingSecret`, `appSecrets.existingSecret`):
 
-- `dockerHub.token`: pull token for the private images;
 - `database.rootPassword` and `database.password`;
-- `appSecrets.jwtSecret`, `appSecrets.softToken` and `appSecrets.emailPassword`.
+- `appSecrets.jwtSecret`, `appSecrets.softToken` and `appSecrets.emailPassword`;
+- `defaultAccounts.adminPassword` and `defaultAccounts.defaultUserPassword`: the passwords of the two accounts of the console, `administrator@oneconnect.com` and `poc@onibex.com`. They are always values, also with `appSecrets.existingSecret`, because Helm hashes them;
+- optional: `dockerHub.createSecret=true` with `dockerHub.username` and `dockerHub.token`, only to pull with your own Docker Hub account. The images are public, so the default needs no account.
 
 ## Default Local Kafka connection
 
