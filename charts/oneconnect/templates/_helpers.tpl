@@ -60,11 +60,16 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
-Generate Docker Hub secret
+Generate Docker Hub secret.
+Only used with dockerHub.createSecret: true. The images are public, so an empty
+username or token would only make every pull fail: Docker Hub rejects invalid
+credentials instead of pulling anonymously.
 */}}
 {{- define "oneconnect.imagePullSecret" }}
 {{- with .Values.dockerHub }}
-{{- printf "{\"auths\":{\"%s\":{\"username\":\"%s\",\"password\":\"%s\",\"auth\":\"%s\"}}}" .registry .username .token (printf "%s:%s" .username .token | b64enc) | b64enc }}
+{{- $username := required "dockerHub.username is required when dockerHub.createSecret is true. The images are public: set dockerHub.createSecret=false to pull them without a Docker Hub account" .username }}
+{{- $token := required "dockerHub.token is required when dockerHub.createSecret is true. The images are public: set dockerHub.createSecret=false to pull them without a Docker Hub account" .token }}
+{{- printf "{\"auths\":{\"%s\":{\"username\":\"%s\",\"password\":\"%s\",\"auth\":\"%s\"}}}" .registry $username $token (printf "%s:%s" $username $token | b64enc) | b64enc }}
 {{- end }}
 {{- end }}
 

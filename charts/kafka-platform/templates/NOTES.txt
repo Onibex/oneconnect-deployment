@@ -19,11 +19,6 @@ Health checks (once all pods are Running):
   kubectl exec -it \
     $(kubectl get pod -l app=schema-registry -n {{ .Values.global.namespace }} -o name) \
     -n {{ .Values.global.namespace }} -- curl http://localhost:8081/subjects
-  # Kafka Connect
-  kubectl exec -it connect-cluster-connect-0 \
-    -n {{ .Values.global.namespace }} -- curl http://localhost:8083/connectors
 ──────────────────────────────────────────────────────────────────
-To update the connector image (new version):
-  helm upgrade {{ .Release.Name }} . \
-    --set kafkaConnect.image.tag=NEW_TAG \
-    --set dockerHub.token=YOUR_TOKEN
+Kafka Connect is not part of this chart: the OneConnect builder
+creates one for each workspace.

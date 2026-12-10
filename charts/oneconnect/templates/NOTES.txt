@@ -104,7 +104,7 @@ To view services:
 {{- end }}
 
 ⚠️  IMPORTANT:
-  - Ensure Docker Hub credentials are configured correctly
+  - Ensure the nodes can reach Docker Hub: the images are public and need no credentials
   - Verify the database is fully ready before services attempt to connect
   - Services have readiness probes that may take up to 5 minutes to be ready
 

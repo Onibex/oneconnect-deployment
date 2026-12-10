@@ -2,7 +2,7 @@ apiVersion: v2
 name: kafka-platform
 description: Helm chart for Onibex Kafka platform (Strimzi KRaft mode) - NodePool, Cluster, Schema Registry, KafkaConnect
 type: application
-version: 1.1.0
+version: 1.1.1
 appVersion: "4.2.0"
 keywords:
   - kafka

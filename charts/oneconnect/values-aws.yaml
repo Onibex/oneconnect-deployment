@@ -13,11 +13,16 @@ global:
     - name: docker-hub-credentials
 
 # Docker Hub configuration
+# The OneConnect images are public on Docker Hub: no account or token is needed.
+# Set createSecret to true, with your own username and token, only to pull with a
+# Docker Hub account of yours (for example, to avoid the anonymous pull limit).
+# global.imagePullSecrets keeps naming docker-hub-credentials: when the Secret does
+# not exist, Kubernetes only logs a warning and pulls without credentials.
 dockerHub:
-  createSecret: true
+  createSecret: false
   registry: "https://index.docker.io/v1/"
-  username: "onibexenjoy"
-  token: ""  # Set via --set or values override
+  username: ""  # Your Docker Hub username (only with createSecret: true)
+  token: ""     # Your Docker Hub access token (only with createSecret: true; put it in secrets.local.yaml)
 
 # Image configurations
 images:
