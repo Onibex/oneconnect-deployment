@@ -47,6 +47,13 @@ To view services:
   NOTE: IPs may take a few minutes to be assigned.
 {{- end }}
 
+{{- if .Values.database.enabled }}
+
+🔑 CONSOLE LOGIN:
+  Administrator: administrator@oneconnect.com, with defaultAccounts.adminPassword
+  Default user:  poc@onibex.com, with defaultAccounts.defaultUserPassword
+{{- end }}
+
 {{- if .Values.networking.ingress.enabled }}
 
 🌐 APPLICATION ACCESS (Ingress):

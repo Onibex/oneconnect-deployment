@@ -1,0 +1,91 @@
+{{- /*
+Default accounts of the console: sets the passwords of administrator@oneconnect.com and
+poc@onibex.com in prd_auth.user, with the hashes of default-accounts-secret.yaml.
+- The database image (02-auth-rows.sql) creates both accounts with a default password that is
+  the same in every installation, and the console cannot change it: the password reset needs
+  personal details (the administrator has none) and the link goes to the email of the account.
+- A hook (post-install, post-upgrade), like default-local-kafka-job.yaml: it reaches existing
+  installations on the next "helm upgrade", and each upgrade sets defaultAccounts.* again.
+- Only the password column: it is in 01-auth-schema.sql. The password policy columns
+  (password_changed_at, failed_attempts, locked_until) are created by auth (ddl-auto=update).
+- The image runs its init scripts without networking, so the rows exist when the table answers.
+*/}}
+{{- if .Values.database.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "oneconnect.fullname" . }}-default-accounts
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "oneconnect.labels" . | nindent 4 }}
+    app: default-accounts
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 10
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      name: {{ include "oneconnect.fullname" . }}-default-accounts
+      labels:
+        {{- include "oneconnect.labels" . | nindent 8 }}
+        app: default-accounts
+    spec:
+      restartPolicy: OnFailure
+      {{- include "oneconnect.podSecurityContext" . | nindent 6 }}
+      containers:
+      - name: default-accounts
+        image: mariadb:12.3.3
+        {{- include "oneconnect.databaseClientSecurityContext" . | nindent 8 }}
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          # Password with -p, like database-config: with MYSQL_PWD the client counts the login as
+          # passwordless and turns off the verification of the server certificate.
+          db() { mariadb -h database.{{ .Values.global.namespace }}.svc.cluster.local -P {{ .Values.database.port }} -uroot -p"${MARIADB_ROOT_PASSWORD}" "$@"; }
+          echo "Waiting for prd_auth.user..."
+          RETRY_COUNT=0
+          until db -e "SELECT 1 FROM prd_auth.user LIMIT 1" >/dev/null 2>&1; do
+            RETRY_COUNT=$((RETRY_COUNT+1))
+            if [ $RETRY_COUNT -ge 100 ]; then
+              echo "ERROR: prd_auth.user is not reachable"
+              exit 1
+            fi
+            sleep 5
+          done
+          # $1 = username, $2 = bcrypt hash. The hash only has [./A-Za-z0-9$], so it is safe inside
+          # the SQL quotes; anything else (an edited Secret) stops the Job.
+          set_password() {
+            case "$2" in
+              ''|*[!./A-Za-z0-9\$]*) echo "ERROR: the hash for $1 is not a bcrypt hash"; exit 1 ;;
+            esac
+            if [ "$(db -N -e "SELECT COUNT(*) FROM prd_auth.user WHERE username = '$1'")" = "1" ]; then
+              db -e "UPDATE prd_auth.user SET password = '$2' WHERE username = '$1'"
+              echo "Password set: $1"
+            else
+              echo "WARNING: $1 is not in prd_auth.user, so its password was not set"
+            fi
+          }
+          set_password administrator@oneconnect.com "${ADMIN_PASSWORD_HASH}"
+          set_password poc@onibex.com "${DEFAULT_USER_PASSWORD_HASH}"
+        env:
+        - name: MARIADB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "oneconnect.databaseSecretName" . }}
+              key: root-password
+        - name: ADMIN_PASSWORD_HASH
+          valueFrom:
+            secretKeyRef:
+              name: oneconnect-default-accounts
+              key: admin-password-hash
+        - name: DEFAULT_USER_PASSWORD_HASH
+          valueFrom:
+            secretKeyRef:
+              name: oneconnect-default-accounts
+              key: default-user-password-hash
+{{- end }}

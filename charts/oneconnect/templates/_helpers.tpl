@@ -74,6 +74,31 @@ credentials instead of pulling anonymously.
 {{- end }}
 
 {{/*
+bcrypt hash of the password of a default account (defaultAccounts.*), the format of
+prd_auth.user.password ($2a$10$, like the BCryptPasswordEncoder of auth).
+- The rules are the ones of the console (PasswordPolicyService of auth): 12 to 64 characters,
+  with an uppercase letter, a lowercase letter, a number and a special character.
+- bcrypt reads at most 72 bytes, and htpasswd returns an error text instead of a hash past
+  that, so the hash is checked too.
+- A new salt on each render: the Secret changes on every helm upgrade, and the Job sets the
+  same password again.
+Usage: include "oneconnect.defaultAccountHash" (list "defaultAccounts.adminPassword" .Values.defaultAccounts.adminPassword)
+*/}}
+{{- define "oneconnect.defaultAccountHash" -}}
+{{- $name := index . 0 -}}
+{{- $password := required (printf "%s is required: the password of a default account of the console (see defaultAccounts in values.yaml)" $name) (index . 1) -}}
+{{- $chars := len (splitList "" $password) -}}
+{{- if or (lt $chars 12) (gt $chars 64) (gt (len $password) 72) (not (regexMatch "\\p{Lu}" $password)) (not (regexMatch "\\p{Ll}" $password)) (not (regexMatch "\\p{Nd}" $password)) (not (regexMatch "[^\\p{L}\\p{Nd}]" $password)) -}}
+{{- fail (printf "%s must have 12 to 64 characters (at most 72 bytes), with an uppercase letter, a lowercase letter, a number and a special character" $name) -}}
+{{- end -}}
+{{- $hash := htpasswd "x" $password | trimPrefix "x:" -}}
+{{- if not (regexMatch "^\\$2a\\$10\\$[./A-Za-z0-9]{53}$" $hash) -}}
+{{- fail (printf "%s: could not hash it with bcrypt" $name) -}}
+{{- end -}}
+{{- $hash -}}
+{{- end }}
+
+{{/*
 Common tolerations
 */}}
 {{- define "oneconnect.tolerations" -}}
