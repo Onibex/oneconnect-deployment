@@ -230,6 +230,8 @@ scheduling:
 
 #### Using Ingress
 
+> ⚠️ With the charts 1.1.x, SAP Links do not work with the Ingress: the builder no longer creates their load balancers. See [Known Limitations](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Known_Limitations.md#access-and-network).
+
 ```yaml
 networking:
   ingress:
