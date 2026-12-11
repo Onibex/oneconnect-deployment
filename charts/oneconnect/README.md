@@ -274,6 +274,8 @@ helm upgrade oneconnect charts/oneconnect \
 
 ## Uninstallation
 
+> ⚠️ `helm uninstall` leaves the load balancers that the builder creates for each SAP Link, and they keep billing. To remove everything, follow the Uninstall section of the [AWS](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/AWS/SmartGateway_Helm_Chart_AWS.md#uninstall) or [Azure](https://github.com/Onibex/oneconnect-docs/blob/main/Smart_Gateway/Azure/SmartGateway_Helm_Chart_Azure.md#uninstall) installation guide.
+
 ```bash
 helm uninstall oneconnect --namespace oneconnect
 ```
