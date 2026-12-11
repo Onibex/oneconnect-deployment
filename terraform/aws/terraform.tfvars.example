@@ -5,7 +5,7 @@ customer     = "smartgateway"
 k8s_version  = "1.35"                   # must be in EKS standard support
 
 # --- Option A (default): a new VPC ---
-vpc_cidr = "10.150.0.0/16"              # /20 or larger; CONFIRM it does not overlap their networks
+vpc_cidr = "10.150.0.0/16"              # the default; change it only if it overlaps their networks (/20 or larger)
 
 # --- Option B: an existing VPC of the customer (uncomment; vpc_cidr is not used) ---
 # existing_vpc_id                   = "vpc-xxxxxxxx"

@@ -18,10 +18,15 @@ It does not install OneConnect. Once the cluster is ready, follow the [installat
   - Whoever runs Terraform becomes the cluster administrator.
   - Use the same identity for `kubectl` and Helm, or add an EKS access entry for the other one.
 - **The region, and the network.** There are two options:
-  - **Option A (default): a new VPC.** It needs a CIDR of `/20` or larger that does not overlap the customer's networks. SAP usually reaches OneConnect through a VPN, a peering or a Transit Gateway, and overlapping ranges cannot be routed.
+  - **Option A (default): a new VPC,** with the range `10.150.0.0/16` unless you set another in `vpc_cidr`. Keep it if it does not overlap the customer's networks; otherwise choose a `/20` or larger that does not. SAP usually reaches OneConnect through a VPN, a peering or a Transit Gateway, and overlapping ranges cannot be routed.
   - **Option B: a VPC that the customer already has**, for when their policy does not allow a new VPC or a range that large. See [Option B](#option-b-an-existing-vpc-of-the-customer).
 - **The customer's security policies**, if they have any: their own KMS key for the disks, IMDSv2, or a policy (SCP) that restricts what can be created. See [Security policies of the customer](#security-policies-of-the-customer).
-- **A free cluster name.** If a cluster with the same name existed before, its log group `/aws/eks/<cluster_name>/cluster` and its KMS alias must be gone.
+- **A free cluster name.** If a cluster with the same name existed before, its log group `/aws/eks/<cluster_name>/cluster` and its KMS alias `alias/eks/<cluster_name>` must be gone. These two commands must print `[]` (in Git Bash on Windows, `MSYS_NO_PATHCONV=1` keeps the path `/aws/eks/…` as it is):
+
+  ```bash
+  MSYS_NO_PATHCONV=1 aws logs describe-log-groups --region <region> --log-group-name-prefix /aws/eks/<cluster_name>/cluster --query 'logGroups[].logGroupName'
+  aws kms list-aliases --region <region> --query "Aliases[?AliasName=='alias/eks/<cluster_name>'].AliasName"
+  ```
 
 ## Variables
 
@@ -210,7 +215,8 @@ CloudShell ends the session after about 20 minutes without keyboard or mouse act
 You need Terraform 1.5 or later, the AWS CLI, and credentials for the identity that will administer the cluster.
 
 ```bash
-cd terraform/aws
+git clone https://github.com/Onibex/oneconnect-deployment.git
+cd oneconnect-deployment/terraform/aws
 cp terraform.tfvars.example terraform.tfvars    # then edit it
 terraform init
 terraform apply -target=module.vpc -target=module.eks -target=module.ebs_csi_irsa -target=module.lb_controller_irsa
@@ -234,7 +240,7 @@ The state stays in this folder as `terraform.tfstate`. Git ignores it, so keep a
    ```
 
    `helm uninstall oneconnect` leaves two things behind, and the two `kubectl delete` commands remove them:
-   - the load balancer that the builder creates for the producer of each workspace;
+   - the load balancers that the builder creates for each workspace: the one of its producer, and those of its Ask SAP and SAP OTel Bridge, if they exist;
    - the `datasynchub` namespace, which the chart keeps on purpose.
 
 2. **Check the VPC endpoints.** Amazon GuardDuty can add one on its own, and it also blocks the deletion of the VPC. This command must print `[]`. With option B, skip this step: Terraform does not delete the customer's VPC.
@@ -264,6 +270,6 @@ With option B:
 - **The EKS API endpoint is public**, and it always requires IAM authentication. Restrict it with `cluster_endpoint_public_access_cidrs` in `main.tf` when the customer's network allows it.
 - **The state is local.** A remote backend, such as S3, is not configured yet.
 - **A cluster created with an earlier version of this folder** keeps its VPC. Run `terraform init` and `terraform plan`: the plan moves the VPC resources to `module.vpc[0]` and has nothing to add, change or destroy. Apply it to record the move in the state.
-- **Tested** with EKS 1.35, creating the cluster both from CloudShell and from a workstation. The OneConnect charts 1.1.0 were tested end to end on a cluster created with this Terraform.
+- **Tested** with EKS 1.35, creating the cluster both from CloudShell and from a workstation. The OneConnect charts 1.1.1 were tested on 2026-12-11 on a cluster created with this Terraform from a workstation, from the installation to the destroy. Data sent from SAP was tested with the charts 1.1.0, which use the same images.
   - **Option B** was tested from a workstation, in a VPC set up like a customer's: a `/26` subnet for the nodes and three `/28` subnets for the control plane, with a customer KMS key. The test covered the charts and data sent from SAP.
   - **The update** from the previous version was tested on an option A cluster.
