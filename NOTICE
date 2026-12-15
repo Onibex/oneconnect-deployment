@@ -1,0 +1,12 @@
+Onibex OneConnect - Deployment
+Copyright (c) 2026 Onibex, LLC. All rights reserved.
+
+This product is source-available under LICENSE.md (PolyForm Strict 1.0.0, with a 32-day evaluation under PolyForm Free Trial 1.0.0). It is not open source. Commercial use requires a separate license - see COMMERCIAL-LICENSE.md (contact@onibex.com).
+
+The Onibex license applies only to the files authored by Onibex in this repository: the Helm charts and their values files, the Terraform configuration and the documentation. The repository contains no third-party code, and the third-party components that the charts and the Terraform configuration download and run keep their own licenses and are not relicensed; see THIRD-PARTY-NOTICES.md.
+
+Apache Kafka and the Apache Kafka logo are trademarks of the Apache Software Foundation.
+Confluent and the Confluent logo are trademarks of Confluent, Inc.
+SAP is a trademark or registered trademark of SAP SE (or an SAP affiliate company).
+Onibex is an independent company and is not endorsed by, sponsored by, or affiliated with
+the Apache Software Foundation, Confluent, Inc., or SAP SE.
